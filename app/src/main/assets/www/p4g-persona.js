@@ -309,6 +309,8 @@
     return {
       info, defaults, applyDefaults, affinities, teamSummary, recipes, rank, fusePair,
       canFuse: (id) => !!pool[id],
+      /** Ids the Compendium can hold: every fusion Persona, so no party members or placeholder slots. */
+      registrable: () => Object.keys(pool).map(Number).sort((a, b) => a - b),
       base: (id) => pool[id] || null,
       /** Ids that can be a fusion result, by arcana then level. */
       targets: () => Object.keys(pool).map(Number).sort((a, b) => raceOrder[pool[a].race] - raceOrder[pool[b].race] || pool[a].lvl - pool[b].lvl),

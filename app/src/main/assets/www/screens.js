@@ -1,6 +1,6 @@
 /*
- * P4G Save Tool - read-only screens: shadow bestiary, dream Persona planner and broadcast card.
- * app.js hands over its helpers; none of these screens changes the save.
+ * P4G Save Tool - read-only screens: Persona encyclopedia, shadow bestiary, dream Persona planner and
+ * broadcast card, plus the stat chart. app.js hands over its helpers; nothing here changes the save.
  */
 window.P4GScreens = function (ui) {
   'use strict';
@@ -8,6 +8,7 @@ window.P4GScreens = function (ui) {
   const metaData = window.P4G_PERSONA_DATA;
   const SH = P4GShadows.create(window.P4G_SHADOW_DATA);
   const PL = P4GPlanner.create(metaData, PK);
+  const DEX = P4GDex.create(metaData, DB);
   const elemShort = (i) => (i === 7 ? 'Alm.' : ELEM_NAMES[i]);
   const chips = (options, current, onPick, cls) => h('div', { class: 'chips' + (cls ? ' ' + cls : '') },
     options.map(([value, label]) => h('button', { class: 'chip' + (value === current ? ' on' : ''), 'aria-pressed': String(value === current), onclick: () => onPick(value) }, label)));
@@ -24,6 +25,108 @@ window.P4GScreens = function (ui) {
   };
   const hint = (text, cls) => h('p', { class: 'hint' + (cls ? ' ' + cls : '') }, text);
   const heading = (text) => h('h5', { class: 'sub' }, text);
+
+  // ================================================================ stat chart
+  const STATS = ['ST', 'MA', 'DE', 'AG', 'LU'];
+  /** Pentagon of the five stats. Returns {el, update(values)}; values are plain numbers. */
+  function statChart(values) {
+    const el = h('div', { class: 'radar' });
+    const R = 66, CX = 130, CY = 92;
+    function update(v) {
+      const max = P4GDex.scaleFor(v);
+      const shape = (cls, vals, top) => '<polygon class="' + cls + '" points="' + P4GDex.polygon(vals, top, R, CX, CY) + '"/>';
+      const grid = [0.25, 0.5, 0.75, 1].map((f) => shape('ring', [f, f, f, f, f], 1)).join('')
+        + STATS.map((n, i) => { const [x, y] = P4GDex.point(i, 5, R, CX, CY); return '<line class="ring" x1="' + CX + '" y1="' + CY + '" x2="' + x + '" y2="' + y + '"/>'; }).join('');
+      const labels = STATS.map((n, i) => {
+        const [x, y] = P4GDex.point(i, 5, R + 14, CX, CY);
+        const anchor = x < CX - 5 ? 'end' : x > CX + 5 ? 'start' : 'middle';
+        return '<text x="' + x + '" y="' + (y + 4) + '" text-anchor="' + anchor + '">' + n + ' <tspan>' + Number(v[i]) + '</tspan></text>';
+      }).join('');
+      el.innerHTML = '<svg viewBox="0 0 260 172" role="img">' + grid + shape('shape', v, max) + labels + '</svg>';
+      el.firstChild.setAttribute('aria-label', t('chart_alt', { values: STATS.map((n, i) => n + ' ' + v[i]).join(', ') }));
+      el.append(h('small', null, t('chart_scale', { max })));
+    }
+    update(values);
+    return { el, update };
+  }
+
+  // ================================================================ encyclopedia
+  const dex = { query: '', arcana: null, skill: 0, guard: null, sort: 'arcana', ownedOnly: false };
+  const dexSkills = [...new Set(DEX.ids.flatMap((id) => DEX.skills(id).map((x) => x.skill)))].filter((s) => DB.allSkills[s]).sort((a, b) => a - b);
+
+  /** Every Persona the save holds: protagonist slots, party members and the Compendium. */
+  function ownedIds(S) {
+    return new Set(S.mcSlots.concat(S.memberPersona, S.compendium).map((p) => (p ? p.id : 0)).filter(Boolean));
+  }
+  const dexSub = (id) => { const d = metaData.personas[id]; return d.r + ' · ' + (d.l == null ? t('dx_party') : 'Lv ' + d.l); };
+
+  function showDexEntry(id) {
+    const d = metaData.personas[id];
+    const skills = DEX.skills(id);
+    const banned = DEX.forbidden(id);
+    openSheet(personaName(id), h('div', null,
+      hint(dexSub(id)),
+      d.s ? statChart(d.s).el : hint(t('dx_no_data'), 'warn'),
+      affStrip(d.x),
+      PK.canFuse(id) ? h('div', { class: 'toolbar', style: 'margin-top:12px' },
+        h('button', { class: 'btn', onclick: () => ui.showFusion(id) }, t('fu_for_this')),
+        h('button', { class: 'btn accent', onclick: () => showPlanner(id) }, t('pl_for_this'))) : null,
+      PK.unlock(id) ? hint(t('fu_unlock', { c: PK.unlock(id) }), 'warn') : null,
+      skills.length ? heading(t('dx_skills')) : null,
+      skills.map(({ skill, level }) => h('button', { class: 'learn', onclick: () => ui.showSkillInfo(skill) },
+        h('span', null, skillName(skill), h('small', null, ui.skillSummary(skill))),
+        h('small', null, level ? 'Lv ' + level : t('sk_innate')))),
+      banned ? hint(banned.length ? t('dx_forbid', { list: banned.map(ui.elemName).join(', ') }) : t('dx_forbid_none')) : null), { full: true });
+  }
+
+  function showDex() {
+    const S = ui.state();
+    if (!S) return;
+    const owned = ownedIds(S);
+    const head = h('div'), body = h('div', { class: 'list' });
+    let limit = 30;
+    const refresh = () => { limit = 30; paintHead(); paint(); };
+    const selector = (label, onclick) => h('button', { class: 'select', type: 'button', onclick }, h('span', { class: 'v' }, label));
+    function paintHead() {
+      const sorts = [['arcana', t('dx_sort_arcana')], ['level', t('dx_sort_level')], ['name', t('dx_sort_name')]];
+      if (dex.skill) sorts.unshift(['learned', t('dx_sort_learned')]);
+      head.replaceChildren(
+        searchBox(t('dx_search'), dex.query, (v) => { dex.query = v; limit = 30; paint(); }),
+        h('div', { class: 'grid2', style: 'margin:8px 0' },
+          selector(dex.arcana || t('dx_all_arcana'), async () => {
+            const options = [{ id: -1, name: t('dx_all_arcana'), sub: '' }].concat(DEX.arcana.map((a, i) => ({ id: i, name: a, sub: String(DEX.list({ arcana: a }).length) })));
+            const i = await pick(t('dx_all_arcana'), options, dex.arcana ? DEX.arcana.indexOf(dex.arcana) : -1);
+            if (i !== undefined) { dex.arcana = i < 0 ? null : DEX.arcana[i]; refresh(); }
+          }),
+          selector(dex.skill ? skillName(dex.skill) : t('dx_any_skill'), async () => {
+            const options = [{ id: 0, name: t('dx_any_skill'), sub: '' }].concat(dexSkills.map((s) => ({ id: s, name: skillName(s), desc: ui.skillSummary(s), sub: String(DEX.list({ skill: s }).length) })));
+            const s = await pick(t('dx_pick_skill'), options, dex.skill);
+            if (s === undefined) return;
+            dex.skill = s;
+            dex.sort = s ? 'learned' : (dex.sort === 'learned' ? 'arcana' : dex.sort);
+            refresh();
+          })),
+        hint(t('dx_guard')),
+        chips([[null, t('sh_any')]].concat([0, 1, 2, 3, 4, 5, 6].map((i) => [i, ELEM_NAMES[i]])), dex.guard, (v) => { dex.guard = v; refresh(); }, 'wrap'),
+        chips(sorts, dex.sort, (v) => { dex.sort = v; refresh(); }, 'wrap'),
+        checkbox(t('dx_owned_only'), dex.ownedOnly, (v) => { dex.ownedOnly = v; limit = 30; paint(); }));
+    }
+    function row(id) {
+      const lv = dex.skill ? DEX.learns(id, dex.skill) : null;
+      return h('button', { class: 'item shadow', onclick: () => showDexEntry(id) },
+        h('span', { class: 'line' }, h('span', null, h('b', null, personaName(id)), owned.has(id) ? h('em', { class: 'own' }, t('dx_owned')) : null), h('small', null, dexSub(id))),
+        affStrip(metaData.personas[id].x),
+        lv == null ? null : h('small', { class: 'ok' }, lv ? t('dx_learns_at', { skill: skillName(dex.skill), lv }) : t('dx_learns_innate', { skill: skillName(dex.skill) })));
+    }
+    function paint() {
+      const hit = DEX.list(Object.assign({}, dex, { only: dex.ownedOnly ? owned : null }));
+      body.replaceChildren(hint(t('dx_count', { n: hit.length })), ...hit.slice(0, limit).map(row));
+      if (hit.length > limit) body.append(h('button', { class: 'btn', onclick: () => { limit += 30; paint(); } }, t('show_more', { n: hit.length - limit })));
+      if (!hit.length) body.append(h('p', { class: 'empty' }, t('dx_none')));
+    }
+    paintHead(); paint();
+    openSheet(t('dx_title'), h('div', null, head, body), { full: true });
+  }
 
   // ================================================================ bestiary
   const book = { view: 'list', dungeon: null, weakTo: null, query: '', item: '', lead: null };
@@ -317,5 +420,5 @@ window.P4GScreens = function (ui) {
     openSheet(t('cd_title'), body, { full: true });
   }
 
-  return { showShadows, showPlanner, showCard };
+  return { statChart, showDex, showShadows, showPlanner, showCard };
 };

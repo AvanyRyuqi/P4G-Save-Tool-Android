@@ -148,9 +148,9 @@ test('i18n: both languages have identical keys/placeholders and app.js only uses
   assert.deepStrictEqual(Object.keys(id).sort(), Object.keys(en).sort());
   const ph = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
   for (const k of Object.keys(id)) assert.strictEqual(ph(id[k]), ph(en[k]), 'placeholders differ: ' + k);
-  const app = fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www/app.js'), 'utf8');
-  const used = new Set([...app.matchAll(/\bt\('([a-z_0-9]+)'[,)]/g)].map((m) => m[1]));
-  ['tab_stats', 'tab_inv', 'tab_social', 'tab_comp', 'tab_other'].forEach((k) => used.add(k)); // used via TABS
+  const ui = ['app.js', 'screens.js', 'home.js'].map((f) => fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www', f), 'utf8')).join('\n');
+  const used = new Set([...ui.matchAll(/\bt\('([a-z_0-9]+)'[,)]/g)].map((m) => m[1]));
+  ['tab_home', 'tab_stats', 'tab_inv', 'tab_social', 'tab_comp'].forEach((k) => used.add(k)); // used via TABS
   for (const k of used) assert.ok(k in en, 'missing i18n key: ' + k);
   // error codes thrown by the core / sent by Kotlin need an err_* text
   for (const c of ['too_small', 'not_binslot', 'open_fail', 'save_fail', 'slot_save_fail', 'slot_not_saved', 'invalid_data', 'perm_denied', 'scan_fail']) assert.ok(('err_' + c) in en, c);
@@ -514,4 +514,77 @@ test('planner never lists a special-fusion Persona as something to go and find',
   assert.strictEqual(r.status, 'ok');
   assert.ok(r.steps.every((s) => s.src !== 'new' || !data.special[s.id]));
   checkRoute(kit, q, r);
+});
+
+test('only real fusion Personas count for the Compendium', () => {
+  const { PK, data, full, pid } = personaKit();
+  const ids = PK.registrable();
+  assert.strictEqual(ids.length, 205);
+  assert.ok(ids.every((id, i) => id <= P4G.COMPENDIUM_COUNT && (!i || ids[i - 1] < id) && !data.personas[id].p));
+  assert.ok(ids.includes(pid('Izanagi')) && ids.includes(249) && !ids.includes(206));
+  for (const name of ['02B', '0D6', 'Jiraiya']) assert.ok(!ids.includes(full.personae.indexOf(name)), name);
+});
+
+const P4GDex = require('../app/src/main/assets/www/p4g-dex.js');
+function dexKit() {
+  const kit = personaKit();
+  const DEX = P4GDex.create(kit.data, kit.full);
+  const sid = (n) => { const i = kit.full.allSkills.indexOf(n); assert.ok(i > 0, n); return i; };
+  return Object.assign(kit, { DEX, sid, names: (ids) => ids.map((id) => kit.full.personae[id]) });
+}
+
+test('encyclopedia lists each Persona once and combines its filters', () => {
+  const { DEX, data, pid, sid, names } = dexKit();
+  const all = DEX.list();
+  assert.strictEqual(all.length, DEX.ids.length);
+  assert.strictEqual(new Set(all).size, all.length);
+  assert.ok(all.every((id) => !data.personas[id].a));
+  assert.strictEqual(data.personas[all[0]].r, 'Fool');
+  assert.deepStrictEqual(names(DEX.list({ query: '  frost JACK ' })), ['Jack Frost']);
+  assert.deepStrictEqual(DEX.list({ query: 'zzzz' }), []);
+
+  const fool = DEX.list({ arcana: 'Fool', sort: 'level' });
+  assert.ok(fool.length > 3 && fool.every((id) => data.personas[id].r === 'Fool'));
+  assert.ok(DEX.arcana.every((a) => DEX.list({ arcana: a }).length));
+  assert.strictEqual(DEX.arcana.reduce((n, a) => n + DEX.list({ arcana: a }).length, 0), all.length);
+
+  const guards = DEX.list({ guard: 1 }); // Fire
+  assert.ok(guards.length && guards.every((id) => 'snrd'.includes(data.personas[id].x[1])));
+  const mine = DEX.list({ only: new Set([pid('Izanagi'), pid('Pixie'), 60000]), arcana: 'Fool' });
+  assert.deepStrictEqual(names(mine), ['Izanagi']);
+
+  // evolved party Personas have no level and go last
+  const byLevel = DEX.list({ sort: 'level' });
+  assert.strictEqual(data.personas[byLevel[byLevel.length - 1]].l, undefined);
+  const levels = byLevel.map((id) => data.personas[id].l).filter((l) => l != null);
+  assert.deepStrictEqual(levels, levels.slice().sort((a, b) => a - b));
+  const byName = names(DEX.list({ sort: 'name' }));
+  assert.deepStrictEqual(byName, byName.slice().sort((a, b) => a.localeCompare(b)));
+});
+
+test('encyclopedia finds who learns a skill, soonest first, and what cannot be inherited', () => {
+  const { DEX, data, pid, sid } = dexKit();
+  const dia = sid('Dia');
+  const hit = DEX.list({ skill: dia, sort: 'learned' });
+  assert.ok(hit.includes(pid('Pixie')));
+  const when = hit.map((id) => DEX.learns(id, dia));
+  assert.ok(when.every((l) => l != null && l < 100));
+  assert.deepStrictEqual(when, when.slice().sort((a, b) => a - b));
+  assert.strictEqual(DEX.learns(pid('Izanagi'), sid('Dia')), null);
+  assert.strictEqual(DEX.learns(pid('Izanagi'), sid('Zio')), 0);
+  assert.ok(DEX.ids.every((id) => DEX.skills(id).every((k) => k.level < 100)));
+  assert.deepStrictEqual(DEX.forbidden(pid('Izanagi')), ['win']); // an electric Persona never inherits wind
+  const evolved = DEX.ids.find((id) => data.personas[id].l == null);
+  assert.deepStrictEqual(DEX.skills(evolved), []);
+  assert.strictEqual(DEX.forbidden(evolved), null);
+});
+
+test('stat chart geometry stays inside its frame', () => {
+  assert.strictEqual(P4GDex.scaleFor([0, 0, 0, 0, 0]), 20);
+  assert.strictEqual(P4GDex.scaleFor([21, 3, 4, 5, 6]), 30);
+  assert.strictEqual(P4GDex.scaleFor([99, 3, 4, 5, 6]), 100);
+  assert.strictEqual(P4GDex.scaleFor([255, 3, 4, 5, 6]), 260);
+  assert.deepStrictEqual(P4GDex.point(0, 5, 50, 100, 100), [100, 50]);
+  assert.strictEqual(P4GDex.polygon([0, 0, 0, 0, 0], 20, 50, 10, 10), Array(5).fill('10,10').join(' '));
+  assert.strictEqual(P4GDex.polygon([40, 20, 20, 20, 20], 20, 50, 100, 100).split(' ')[0], '100,50'); // clamped
 });

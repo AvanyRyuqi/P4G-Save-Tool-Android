@@ -1,6 +1,15 @@
 /* UI strings. Game data (items, skills, personas, stat names) stays in English in both languages. */
 window.P4G_I18N = {
   id: {
+    tab_home: 'Beranda', hm_progress: 'Kemajuan', hm_tools: 'Alat', hm_team: 'Tim sekarang', hm_day: 'Hari {day}, {phase}',
+    hm_health_ok: 'Save sehat', hm_health_warn: '{n} masalah perlu dicek', hm_health_info: '{n} saran kecil', hm_health_open: 'Periksa',
+    hm_weak: 'Lemah: {els}', hm_weak_none: 'Tidak ada kelemahan', hm_weak_unknown: 'Kelemahan tidak diketahui', hm_no_persona: 'Belum ada Persona',
+    cp_progress: 'Terdaftar {a} dari {b}', chart_scale: 'Skala 0–{max}', chart_alt: 'Grafik stat: {values}',
+    dx_title: 'Ensiklopedia Persona', dx_search: 'Cari nama Persona…', dx_all_arcana: 'Semua Arcana', dx_any_skill: 'Skill apa saja', dx_pick_skill: 'Persona yang punya skill',
+    dx_guard: 'Tahan terhadap elemen', dx_sort_arcana: 'Urut Arcana', dx_sort_level: 'Urut level', dx_sort_name: 'Urut nama', dx_sort_learned: 'Paling cepat dapat',
+    dx_owned_only: 'Hanya yang saya punya', dx_owned: 'Punya', dx_count: '{n} Persona', dx_none: 'Tidak ada Persona yang cocok. Kurangi filter.', dx_party: 'Persona tim',
+    dx_learns_at: '{skill} di Lv {lv}', dx_learns_innate: '{skill} sudah bawaan', dx_skills: 'Skill',
+    dx_no_data: 'Level, stat, dan skill Persona ini tidak ada di data.', dx_forbid: 'Tidak bisa mewarisi skill: {list}.', dx_forbid_none: 'Bisa mewarisi semua jenis skill.',
     pl_title: "Rakit Persona impian",
     pl_for_this: "Rakit skill",
     pl_intro: "Pilih Persona dan skill yang diinginkan. App mencari urutan fusion dari Persona di save. Save tidak diubah.",
@@ -130,7 +139,7 @@ window.P4G_I18N = {
     search_ph: 'Cari nama atau ID…', clear_search: 'Hapus pencarian', n_results: '{n} hasil', n_options: '{n} pilihan',
     show_more: 'Tampilkan lebih banyak ({n})', no_results_for: 'Tidak ada hasil untuk "{q}"',
     // tabs
-    tab_stats: 'Stats', tab_inv: 'Inventory', tab_social: 'Social', tab_comp: 'Compendium', tab_other: 'Lainnya',
+    tab_stats: 'Stats', tab_inv: 'Inventory', tab_social: 'Social', tab_comp: 'Compendium',
     // stats
     protagonist: 'Protagonist', yen: 'Yen', total_xp: 'Total XP', from_level: 'Dari level', persona: 'Persona',
     slot_n: 'Slot {n}', skill_n: 'Skill {n}', equipment: 'Equipment', rise_no_equip: 'Rise tidak memiliki slot equipment di save file.',
@@ -414,6 +423,15 @@ window.P4G_I18N = {
     tools: 'Alat lanjutan',
   },
   en: {
+    tab_home: 'Home', hm_progress: 'Progress', hm_tools: 'Tools', hm_team: 'Current team', hm_day: 'Day {day}, {phase}',
+    hm_health_ok: 'Save looks healthy', hm_health_warn: 'Problems to check: {n}', hm_health_info: 'Small suggestions: {n}', hm_health_open: 'Check',
+    hm_weak: 'Weak: {els}', hm_weak_none: 'No weaknesses', hm_weak_unknown: 'Weaknesses unknown', hm_no_persona: 'No Persona yet',
+    cp_progress: 'Registered {a} of {b}', chart_scale: 'Scale 0–{max}', chart_alt: 'Stat chart: {values}',
+    dx_title: 'Persona encyclopedia', dx_search: 'Search Persona name…', dx_all_arcana: 'All Arcana', dx_any_skill: 'Any skill', dx_pick_skill: 'Personas with the skill',
+    dx_guard: 'Resists element', dx_sort_arcana: 'By Arcana', dx_sort_level: 'By level', dx_sort_name: 'By name', dx_sort_learned: 'Learns soonest',
+    dx_owned_only: 'Only ones I have', dx_owned: 'Owned', dx_count: 'Personas: {n}', dx_none: 'No Persona matches. Remove a filter.', dx_party: 'Party Persona',
+    dx_learns_at: '{skill} at Lv {lv}', dx_learns_innate: '{skill} from the start', dx_skills: 'Skills',
+    dx_no_data: 'The data has no level, stats or skills for this Persona.', dx_forbid: 'Cannot inherit skills of: {list}.', dx_forbid_none: 'Can inherit every kind of skill.',
     pl_title: "Dream Persona planner",
     pl_for_this: "Plan skills",
     pl_intro: "Pick a Persona and the skills you want. The app looks for a chain of fusions using the Personas in your save. The save is not changed.",
@@ -540,7 +558,7 @@ window.P4G_I18N = {
     no_results: 'No results', skill: 'Skill', level: 'Level',
     search_ph: 'Search by name or ID…', clear_search: 'Clear search', n_results: '{n} results', n_options: '{n} options',
     show_more: 'Show more ({n})', no_results_for: 'No results for "{q}"',
-    tab_stats: 'Stats', tab_inv: 'Inventory', tab_social: 'Social', tab_comp: 'Compendium', tab_other: 'Other',
+    tab_stats: 'Stats', tab_inv: 'Inventory', tab_social: 'Social', tab_comp: 'Compendium',
     protagonist: 'Protagonist', yen: 'Yen', total_xp: 'Total XP', from_level: 'From level', persona: 'Persona',
     slot_n: 'Slot {n}', skill_n: 'Skill {n}', equipment: 'Equipment', rise_no_equip: 'Rise has no equipment slot in the save file.',
     weapon: 'Weapon', armor: 'Armor', accessory: 'Accessory', costume: 'Costume', social_stats: 'Social Stats', points: '{n} pts',

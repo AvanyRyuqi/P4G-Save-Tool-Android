@@ -11,7 +11,7 @@ Edit file save **Persona 4 Golden** (`.bin`, hasil dump dari PS Vita) langsung d
 | Inventory | Semua kategori item (Weapons, Armor, Accessories, Consumables, Materials, Skill Cards, Books, Veggies, Minerals, Social Link, Shelf, Costumes, Bugs, Fish) dengan jumlah per item |
 | Social | Tambah/hapus social link, level, progress (maks. 23) |
 | Compendium | Tambah/hapus persona, edit level/stat/XP/skill |
-| Lainnya | Day, Phase, Next Day, Next Phase, nama protagonist |
+| Beranda | Ringkasan save, tombol semua alat, Day, Phase, Next Day, Next Phase, nama protagonist |
 
 Tambahan di versi Android: **pilihan bahasa Indonesia / English** (menu ⋮ ▸ Bahasa / Language, tersimpan di perangkat), pencarian di semua daftar pilihan, buka/simpan lewat file picker sistem, **cadangan otomatis** file asli sebelum ditimpa
 (`Android/data/app.p4gsavetool/files/backups/`), dan konfirmasi saat keluar bila ada perubahan belum disimpan.
@@ -30,12 +30,26 @@ Tampilan bawaan **TV Kuning**: desain sendiri bergaya siaran TV tengah malam, ta
 **⋮ ▸ Tampilan & pengaturan**: Tengah Malam, Klasik gelap, Klasik terang, atau ikuti sistem. Gaya tema ada di
 `assets/www/theme.css`.
 
+## Beranda, Ensiklopedia, dan grafik stat
+
+* **Beranda** (tab pertama, terbuka setelah memuat save): nama, level, hari, Yen, lima social stat, kemajuan Compendium,
+  social link, dan slot Persona, hasil cek kesehatan save, tombol ke semua alat, tim sekarang beserta kelemahannya
+  (ketuk untuk membuka di Stats), serta tanggal dan nama protagonist (dulu di tab **Lainnya**).
+* **Ensiklopedia Persona** (Beranda atau **⋮ ▸ Alat lanjutan**): cari nama, saring per Arcana, skill yang dipelajari,
+  elemen yang ditahan, atau hanya yang dimiliki. Tiap Persona menampilkan stat dasar, elemen, skill per level, jenis
+  skill yang tidak bisa diwarisi, serta tombol ke resep fusion dan perakit skill. Hanya membaca save. Persona party
+  tahap 2 dan 3 hanya punya data arcana dan elemen.
+* **Grafik stat** ST/MA/DE/AG/LU di editor Persona ikut berubah saat angka diubah. Skalanya mengikuti stat tertinggi.
+* Social link tampil sebagai bar 10 tingkat; Compendium menampilkan Arcana dan jumlah terdaftar.
+
 ## Data Persona, elemen, dan fusion
 
 * **Persona baru langsung lengkap**: memilih Persona di slot kosong mengisi level dasar, XP, stat, dan skill bawaan.
   Di slot yang sudah terisi, aplikasi bertanya dulu. Tombol **Isi bawaan** mengisi ulang pada level pilihanmu
   (skill = yang dipelajari sampai level itu, 8 terakhir; stat tetap stat dasar). Compendium **+ Tambah** dan **Isi semua**
   memakai data yang sama. Persona party tahap 2 dan 3 tidak punya data bawaan di sumber, jadi nilainya tidak diubah.
+  **Isi semua** dan target Compendium hanya menghitung 205 Persona yang ada di tabel fusion (tanpa Persona party,
+  ID kosong, dan Persona musuh).
 * **Elemen**: editor Persona menampilkan lemah/tahan 8 elemen, termasuk efek skill Resist/Null/Repel/Absorb.
   **⋮ ▸ Alat lanjutan ▸ Tim & elemen** membandingkan protagonist dan 3 anggota party aktif. Accessory tidak dihitung.
 * **Kalkulator fusion** (**⋮ ▸ Alat lanjutan**, atau tombol **Resep fusion** di editor): resep 2 Persona, 3 Persona, dan
@@ -50,7 +64,7 @@ Hasil belum dicocokkan satu per satu dengan game aslinya.
 
 ## Buku Bayangan, perakit Persona, dan Kartu Siaran
 
-Semuanya ada di **⋮ ▸ Alat lanjutan** dan hanya membaca save.
+Semuanya ada di **Beranda** dan **⋮ ▸ Alat lanjutan**, dan hanya membaca save.
 
 * **Rakit Persona impian** (juga tombol **Rakit skill** di editor): pilih Persona dan sampai 6 skill. Aplikasi mencari
   urutan fusion dan naik level dari Persona di slot dan Compendium, boleh ditambah Persona yang belum dimiliki.
@@ -116,7 +130,9 @@ app/src/main/
     p4g-core.js   <- port logika baca/tulis save (offset persis dari MainWindow.xaml.cs)
     db.js         <- database nama item/skill/persona (diekstrak dari Database di C#)
     p4g-persona.js, persona-data.js <- data bawaan Persona, elemen, resep fusion
-    app.js, style.css, index.html  <- UI mobile
+    p4g-planner.js, p4g-shadows.js, shadow-data.js, p4g-card.js <- perakit Persona, Buku Bayangan, Kartu Siaran
+    p4g-dex.js    <- logika Ensiklopedia Persona dan grafik stat
+    app.js, home.js, screens.js, style.css, theme.css, index.html  <- UI mobile
     i18n.js       <- teks UI Indonesia & English (tambah bahasa baru di sini)
   java/app/p4gsavetool/MainActivity.kt  <- WebView + file picker (SAF) + backup
 tests/core.test.js <- tes logika dengan Node (tanpa Android)
@@ -178,7 +194,7 @@ Level (protagonist and every Persona) and ST/MA/DE/AG/LU now have a numeric box 
 - **Quick presets** – max Yen, protagonist Lv 99, max social stats, all social links Lv 10, all owned items ×99, add a whole item section ×99.
 - **Backups** (⋮ menu) – browse the automatic backups of the open save and load one back into the editor.
 - **Persona tools** – copy a Persona to another slot/party member, clear skills, text export/import of a build.
-- **Compendium → Fill all** at a chosen level (new entries get the skills for that level and their base stats).
+- **Compendium → Fill all** at a chosen level (new entries get the skills for that level and their base stats; only the 205 fusion Personas are registered).
 - **Auto XP sync** (optional), **light/dark/system theme** and **text size** under ⋮ → Display & settings.
 - The top bar shows whether a Switch `.binslot` is paired.
 

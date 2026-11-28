@@ -28,24 +28,30 @@ window.P4GScreens = function (ui) {
 
   // ================================================================ stat chart
   const STATS = ['ST', 'MA', 'DE', 'AG', 'LU'];
-  /** Pentagon of the five stats. Returns {el, update(values)}; values are plain numbers. */
-  function statChart(values) {
+  const R = 66, CX = 130, CY = 92;
+  const shape = (cls, vals, top) => '<polygon class="' + cls + '" points="' + P4GDex.polygon(vals, top, R, CX, CY) + '"/>';
+  /** One or more stat shapes on a shared scale. series: [{values, cls, name}]. The corners carry the
+   *  numbers when there is only one series. */
+  function radar(series) {
     const el = h('div', { class: 'radar' });
-    const R = 66, CX = 130, CY = 92;
-    function update(v) {
-      const max = P4GDex.scaleFor(v);
-      const shape = (cls, vals, top) => '<polygon class="' + cls + '" points="' + P4GDex.polygon(vals, top, R, CX, CY) + '"/>';
-      const grid = [0.25, 0.5, 0.75, 1].map((f) => shape('ring', [f, f, f, f, f], 1)).join('')
-        + STATS.map((n, i) => { const [x, y] = P4GDex.point(i, 5, R, CX, CY); return '<line class="ring" x1="' + CX + '" y1="' + CY + '" x2="' + x + '" y2="' + y + '"/>'; }).join('');
-      const labels = STATS.map((n, i) => {
-        const [x, y] = P4GDex.point(i, 5, R + 14, CX, CY);
-        const anchor = x < CX - 5 ? 'end' : x > CX + 5 ? 'start' : 'middle';
-        return '<text x="' + x + '" y="' + (y + 4) + '" text-anchor="' + anchor + '">' + n + ' <tspan>' + Number(v[i]) + '</tspan></text>';
-      }).join('');
-      el.innerHTML = '<svg viewBox="0 0 260 172" role="img">' + grid + shape('shape', v, max) + labels + '</svg>';
-      el.firstChild.setAttribute('aria-label', t('chart_alt', { values: STATS.map((n, i) => n + ' ' + v[i]).join(', ') }));
-      el.append(h('small', null, t('chart_scale', { max })));
-    }
+    const max = P4GDex.scaleFor(series.flatMap((x) => x.values));
+    const grid = [0.25, 0.5, 0.75, 1].map((f) => shape('ring', [f, f, f, f, f], 1)).join('')
+      + STATS.map((n, i) => { const [x, y] = P4GDex.point(i, 5, R, CX, CY); return '<line class="ring" x1="' + CX + '" y1="' + CY + '" x2="' + x + '" y2="' + y + '"/>'; }).join('');
+    const single = series.length === 1;
+    const labels = STATS.map((n, i) => {
+      const [x, y] = P4GDex.point(i, 5, R + 14, CX, CY);
+      const anchor = x < CX - 5 ? 'end' : x > CX + 5 ? 'start' : 'middle';
+      return '<text x="' + x + '" y="' + (y + 4) + '" text-anchor="' + anchor + '">' + n + (single ? ' <tspan>' + Number(series[0].values[i]) + '</tspan>' : '') + '</text>';
+    }).join('');
+    el.innerHTML = '<svg viewBox="0 0 260 172" role="img">' + grid + series.map((x) => shape('shape ' + (x.cls || ''), x.values, max)).join('') + labels + '</svg>';
+    el.firstChild.setAttribute('aria-label', series.map((x) => t('chart_alt', { values: (x.name ? x.name + ': ' : '') + STATS.map((n, i) => n + ' ' + x.values[i]).join(', ') })).join('. '));
+    el.append(h('small', null, t('chart_scale', { max })));
+    return el;
+  }
+  /** Pentagon of the five stats of one Persona. Returns {el, update(values)}. */
+  function statChart(values) {
+    const el = h('div');
+    const update = (v) => el.replaceChildren(radar([{ values: v }]));
     update(values);
     return { el, update };
   }
@@ -71,7 +77,7 @@ window.P4GScreens = function (ui) {
       PK.canFuse(id) ? h('div', { class: 'toolbar', style: 'margin-top:12px' },
         h('button', { class: 'btn', onclick: () => ui.showFusion(id) }, t('fu_for_this')),
         h('button', { class: 'btn accent', onclick: () => showPlanner(id) }, t('pl_for_this'))) : null,
-      PK.unlock(id) ? hint(t('fu_unlock', { c: PK.unlock(id) }), 'warn') : null,
+      ui.unlockNote(id),
       skills.length ? heading(t('dx_skills')) : null,
       skills.map(({ skill, level }) => h('button', { class: 'learn', onclick: () => ui.showSkillInfo(skill) },
         h('span', null, skillName(skill), h('small', null, ui.skillSummary(skill))),
@@ -277,7 +283,7 @@ window.P4GScreens = function (ui) {
         // a Compendium Persona can simply be summoned again
         uses[key] > 1 && s.src !== 'comp' ? h('small', { class: 'warn' }, t('pl_twice', { n: uses[key] })) : null,
         s.src === 'new' && heroLevel && level > heroLevel ? h('small', { class: 'warn' }, t('pl_above', { lv: heroLevel })) : null,
-        s.src === 'new' && PK.unlock(s.id) ? h('small', { class: 'warn' }, t('fu_unlock', { c: PK.unlock(s.id) })) : null));
+        s.src === 'new' ? ui.unlockNote(s.id) : null));
     });
 
     el.append(heading(t('pl_order')));
@@ -294,7 +300,7 @@ window.P4GScreens = function (ui) {
           h('small', null, t('pl_slots', { slots: s.slots, n: s.distinct })),
           heroLevel && PK.base(s.id).lvl > heroLevel ? h('small', { class: 'warn' }, t('pl_above', { lv: heroLevel })) : null,
           inSlots.has(s.id) ? h('small', { class: 'warn' }, t('pl_held', { name: personaName(s.id) })) : null,
-          PK.unlock(s.id) ? h('small', { class: 'warn' }, t('fu_unlock', { c: PK.unlock(s.id) })) : null));
+          ui.unlockNote(s.id)));
       }
     });
     el.append(list, hint(t('pl_how')), hint(t('pl_rule_note')));
@@ -420,5 +426,5 @@ window.P4GScreens = function (ui) {
     openSheet(t('cd_title'), body, { full: true });
   }
 
-  return { statChart, showDex, showShadows, showPlanner, showCard };
+  return { radar, statChart, showDex, showDexEntry, showShadows, showPlanner, showCard };
 };

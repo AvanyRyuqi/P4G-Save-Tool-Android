@@ -148,7 +148,7 @@ test('i18n: both languages have identical keys/placeholders and app.js only uses
   assert.deepStrictEqual(Object.keys(id).sort(), Object.keys(en).sort());
   const ph = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
   for (const k of Object.keys(id)) assert.strictEqual(ph(id[k]), ph(en[k]), 'placeholders differ: ' + k);
-  const ui = ['app.js', 'screens.js', 'home.js'].map((f) => fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www', f), 'utf8')).join('\n');
+  const ui = ['app.js', 'screens.js', 'guides.js', 'home.js'].map((f) => fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www', f), 'utf8')).join('\n');
   const used = new Set([...ui.matchAll(/\bt\('([a-z_0-9]+)'[,)]/g)].map((m) => m[1]));
   ['tab_home', 'tab_stats', 'tab_inv', 'tab_social', 'tab_comp'].forEach((k) => used.add(k)); // used via TABS
   for (const k of used) assert.ok(k in en, 'missing i18n key: ' + k);
@@ -587,4 +587,125 @@ test('stat chart geometry stays inside its frame', () => {
   assert.deepStrictEqual(P4GDex.point(0, 5, 50, 100, 100), [100, 50]);
   assert.strictEqual(P4GDex.polygon([0, 0, 0, 0, 0], 20, 50, 10, 10), Array(5).fill('10,10').join(' '));
   assert.strictEqual(P4GDex.polygon([40, 20, 20, 20, 20], 20, 50, 100, 100).split(' ')[0], '100,50'); // clamped
+});
+
+const P4GGuide = require('../app/src/main/assets/www/p4g-guide.js');
+function guideKit() {
+  const kit = personaKit();
+  const cat = P4G.buildCatalog(kit.full);
+  const G = P4GGuide.create(kit.data, kit.PK, kit.full, cat);
+  const info = {}; new Function('window', fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www/skill-info.js'), 'utf8'))(info);
+  const blank = () => {
+    const s = P4G.parse(new Uint8Array(30000));
+    s.mcLevel = 99;
+    return s;
+  };
+  const per = (name, skills) => Object.assign(P4G.newPersona(kit.pid(name)), { level: 50, skills: (skills || []).map(kit.sid).concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8) });
+  return Object.assign(kit, { G, cat, blank, per, info: info.P4G_SKILL_INFO });
+}
+
+test('social link ids used for unlocks match the catalog arcana', () => {
+  const { cat, data, full } = guideKit();
+  const used = Object.values(P4GGuide.LINKS).flat();
+  assert.strictEqual(new Set(used).size, used.length);
+  for (const [arcana, ids] of Object.entries(P4GGuide.LINKS)) {
+    for (const id of ids) assert.ok(cat.socialLinkIDs.some((l) => l.id === id), arcana + ' ' + id);
+  }
+  for (const text of Object.values(data.unlock)) {
+    const m = /^(\w+) Rank 10$/.exec(text);
+    if (m) assert.ok(P4GGuide.LINKS[m[1]], text); else assert.strictEqual(text, 'Clear True Ending');
+  }
+  const named = (id) => cat.socialLinkIDs.find((l) => l.id === id).name;
+  assert.deepStrictEqual(['Magician', 'Devil', 'Tower', 'Temperance', 'Star', 'Judgement'].map((a) => named(P4GGuide.LINKS[a][0])),
+    ['Yosuke', 'Sayoko', 'Shu', 'Eri', 'Teddie', 'The Seekers of Truth']);
+});
+
+test('unlock state follows the social links in the save', () => {
+  const { G, blank, pid } = guideKit();
+  const s = blank();
+  assert.strictEqual(G.unlockState(s, pid('Pixie')), null);
+  assert.deepStrictEqual([G.unlockState(s, pid('Loki')).open, G.unlockState(s, pid('Loki')).have], [false, 0]);
+  s.socialLinks = [{ id: 1, level: 10 }, { id: 4, level: 7 }];
+  assert.strictEqual(G.unlockState(s, pid('Loki')).open, true);
+  assert.deepStrictEqual([G.unlockState(s, pid('Ishtar')).open, G.unlockState(s, pid('Ishtar')).have], [false, 7]);
+  assert.strictEqual(G.unlockState(s, pid('Izanagi-no-Okami')).open, null);
+  const list = G.locks(s);
+  assert.strictEqual(list.length, 24);
+  assert.deepStrictEqual([list[0].id, list[0].open, list[0].registered], [pid('Loki'), true, false]);
+  assert.strictEqual(list[1].id, pid('Ishtar'));
+  assert.strictEqual(list[list.length - 1].open, null);
+});
+
+test('ready list only offers new Personas that the owned ones really make', () => {
+  const { G, PK, blank, per, pid } = guideKit();
+  const s = blank();
+  assert.deepStrictEqual(G.ready(s, { triple: true }), []);
+  s.mcSlots[0] = per('Jack Frost'); s.mcSlots[1] = per('Orobas');
+  const two = G.ready(s);
+  const pixie = two.find((x) => x.id === pid('Pixie'));
+  assert.ok(pixie && PK.fusePair(...pixie.from) === pixie.id);
+  assert.deepStrictEqual(pixie.from.slice().sort(), [pid('Jack Frost'), pid('Orobas')].sort());
+  // once it is held it is no longer news
+  s.compendium.push(per('Pixie'));
+  assert.ok(!G.ready(s).some((x) => x.id === pid('Pixie')));
+
+  ['Apsaras', 'Forneus', 'Slime', 'Eligor', 'Angel', 'Sandman'].forEach((n) => s.compendium.push(per(n)));
+  s.mcLevel = 5;
+  const all = G.ready(s, { triple: true });
+  const held = G.holdings(s);
+  assert.strictEqual(new Set(all.map((x) => x.id)).size, all.length);
+  assert.ok(all.length > G.ready(s).length - 1);
+  for (const x of all) {
+    assert.ok(!held.has(x.id) && x.from.every((i) => held.has(i)) && new Set(x.from).size === x.from.length);
+    const recipes = PK.recipes(x.id, { triple: true });
+    const key = (l) => l.slice().sort((a, b) => a - b).join();
+    assert.ok([recipes.special || []].concat(recipes.pairs, recipes.triples).some((r) => key(r) === key(x.from)));
+    assert.strictEqual(x.tooHigh, x.level > 5);
+  }
+  const flags = all.map((x) => (x.tooHigh || (x.unlock && x.unlock.open === false) ? 1 : 0));
+  assert.deepStrictEqual(flags, flags.slice().sort());
+});
+
+test('party advice prefers hitting weaknesses and avoiding its own', () => {
+  const { G, PK, blank, per } = guideKit();
+  const s = blank();
+  const shadow = (x, t) => ({ x, t });
+  const fireWeak = [shadow('-w------', [4]), shadow('-w------', [4])]; // weak to fire, attack with wind
+  assert.deepStrictEqual(G.advise(s, fireWeak), []);
+  s.mcSlots[0] = per('Izanagi', ['Zio']); s.mcSlots[3] = per('Pixie', ['Agi']);
+  s.memberPersona[1] = per('Jiraiya', ['Garu']);          // weak to electricity, guards wind
+  s.memberPersona[2] = per('Tomoe', ['Bufu']);
+  s.memberPersona[3] = per('Konohana Sakuya', ['Agi']);
+  s.memberPersona[4] = per('Himiko', []);                  // Rise never fights
+  s.memberPersona[5] = per('Take-Mikazuchi', ['Zio']);
+  assert.deepStrictEqual(G.fighters(s), [1, 2, 3, 5]);
+  const top = G.advise(s, fireWeak);
+  assert.strictEqual(top.length, 3);
+  assert.strictEqual(new Set(top.map((r) => r.members.join())).size, 3);
+  assert.ok(top[0].covered === 2 && (top[0].members.includes(3) || top[0].slot === 3));
+  assert.deepStrictEqual(top[0].elements, [1]);
+  assert.ok(top.every((r) => r.members.length === 3 && !r.members.includes(4)));
+  assert.ok(top[0].score >= top[1].score && top[1].score >= top[2].score);
+  for (const r of top) {
+    for (const k of r.risks) {
+      const p = k.member ? s.memberPersona[k.member] : s.mcSlots[r.slot];
+      assert.strictEqual(PK.affinities(p.id, p.skills)[k.element].code, 'w');
+    }
+  }
+  const only = G.advise(s, fireWeak, { members: [1, 2] });
+  assert.deepStrictEqual(only.map((r) => r.members), [[1, 2]]);
+  assert.deepStrictEqual(G.advise(s, fireWeak, { members: [] }).map((r) => r.members), [[]]);
+  assert.deepStrictEqual(G.advise(s, []), []);
+});
+
+test('skill cards map items to skills and to the Persona they come from', () => {
+  const { G, blank, per, info, pid, sid } = guideKit();
+  const s = blank();
+  s.inventory[1537] = 3; s.mcSlots[0] = per('Ukobach');
+  const list = G.cards(s, info);
+  assert.strictEqual(list.length, 252);
+  assert.strictEqual(list.filter((c) => !c.skill).map((c) => c.name).join(), 'Prayala');
+  const agi = list.find((c) => c.name === 'Agi');
+  assert.deepStrictEqual([agi.item, agi.skill, agi.count, agi.sourceId, agi.haveSource], [1537, sid('Agi'), 3, pid('Ukobach'), true]);
+  assert.ok(list.filter((c) => c.source && !c.sourceId).length === 0, JSON.stringify(list.filter((c) => c.source && !c.sourceId).map((c) => c.source)));
 });

@@ -16,6 +16,12 @@ window.P4GHome = function (ui) {
     doctor: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
     goals: '<path d="M5 21V4h13l-3 4.500 3 4.500H5"/>',
     more: '<circle cx="5" cy="12" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="19" cy="12" r="1.500"/>',
+    ready: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+    locks: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+    duel: '<path d="M12 4v16M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/>',
+    advisor: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5.500a3 3 0 010 5.500M17.500 14.500c2.200.700 3.500 2.600 3.500 5.500"/>',
+    cards: '<rect x="8" y="3" width="12" height="16" rx="2"/><path d="M5 7H4v13a1 1 0 001 1h10v-1"/>',
+    gallery: '<path d="M3 6h6l2 3h10v11H3z"/>',
   };
 
   function paintHero(el, S) {
@@ -44,10 +50,9 @@ window.P4GHome = function (ui) {
     const issues = P4G.diagnose(S, DB, CAT);
     const count = (sev) => issues.filter((x) => x.sev === sev).length;
     const warn = count('warn'), info = count('info');
-    const open = ui.tools.find((x) => x[0] === 'doctor')[2];
     return h('div', { class: 'card health' },
       h('p', { class: warn ? 'warn' : info ? null : 'ok' }, warn ? t('hm_health_warn', { n: warn }) : info ? t('hm_health_info', { n: info }) : t('hm_health_ok')),
-      issues.length ? h('button', { class: 'btn small', onclick: open }, t('hm_health_open')) : null);
+      issues.length ? h('button', { class: 'btn small', onclick: ui.openDoctor }, t('hm_health_open')) : null);
   }
 
   function team(S) {
@@ -70,11 +75,12 @@ window.P4GHome = function (ui) {
     const hero = h('section', { class: 'hero' });
     paintHero(hero, S);
     return h('div', null, hero,
-      h('div', { class: 'tiles', role: 'group', 'aria-label': t('hm_tools') }, ui.tools.map(([key, label, open]) => {
-        const tile = h('button', { class: 'tile', onclick: open, html: icon(ICONS[key]) });
-        tile.append(h('span', null, t(label)));
-        return tile;
-      })),
+      ui.toolGroups().map(([title, tools]) => [h('h2', { class: 'group' }, t(title)),
+        h('div', { class: 'tiles', role: 'group', 'aria-label': t(title) }, tools.map(([key, label, open]) => {
+          const tile = h('button', { class: 'tile', 'data-tool': key, onclick: open, html: icon(ICONS[key]) });
+          tile.append(h('span', null, t(label)));
+          return tile;
+        }))]),
       progress(), health(S), team(S),
       ui.dateAndName(() => paintHero(hero, S)));
   }

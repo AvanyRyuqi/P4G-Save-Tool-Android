@@ -42,6 +42,23 @@ Tampilan bawaan **TV Kuning**: desain sendiri bergaya siaran TV tengah malam, ta
 * **Grafik stat** ST/MA/DE/AG/LU di editor Persona ikut berubah saat angka diubah. Skalanya mengikuti stat tertinggi.
 * Social link tampil sebagai bar 10 tingkat; Compendium menampilkan Arcana dan jumlah terdaftar.
 
+## Pemandu main
+
+Ada di **Beranda** dan **⋮ ▸ Alat lanjutan**. Semuanya hanya membaca save, kecuali tombol **Pakai tim ini**.
+
+* **Bisa difusi sekarang**: Persona yang belum dimiliki tetapi bisa dibuat dari slot dan Compendium, lengkap dengan
+  bahannya. Fusion 3 Persona bisa dicek juga (lebih lama).
+* **Gembok Persona**: 24 Persona bersyarat dicocokkan dengan rank Social Link di save. Peringatan yang sama muncul di
+  fusion, perakit, dan ensiklopedia. Syarat tamat cerita tidak bisa dicek. Pasangan Social Link per Arcana disusun di
+  `p4g-guide.js` dan belum dicocokkan dengan game.
+* **Saran tim**: pilih dungeon, aplikasi memberi 3 susunan party. Skor = persentase Shadow yang kelemahannya bisa
+  diserang, dikurangi anggota yang lemah terhadap serangan musuh, ditambah yang tahan. Hanya skill Persona yang
+  dihitung. **Pakai tim ini** mengganti party di save setelah konfirmasi; pilih hanya anggota yang sudah bergabung.
+* **Duel Persona**: 2 atau 3 Persona berdampingan (grafik stat, elemen, skill), dari save atau data dasar.
+* **Buku Skill Card**: 252 kartu, mana yang ada di inventory, dan Persona sumbernya.
+* **Galeri save** (Android): daftar slot hasil pindai folder tampil sebagai kartu berisi nama, level, hari, Yen, dan
+  Compendium. Isi dibaca untuk 40 file terbaru.
+
 ## Data Persona, elemen, dan fusion
 
 * **Persona baru langsung lengkap**: memilih Persona di slot kosong mengisi level dasar, XP, stat, dan skill bawaan.
@@ -132,7 +149,8 @@ app/src/main/
     p4g-persona.js, persona-data.js <- data bawaan Persona, elemen, resep fusion
     p4g-planner.js, p4g-shadows.js, shadow-data.js, p4g-card.js <- perakit Persona, Buku Bayangan, Kartu Siaran
     p4g-dex.js    <- logika Ensiklopedia Persona dan grafik stat
-    app.js, home.js, screens.js, style.css, theme.css, index.html  <- UI mobile
+    p4g-guide.js  <- logika Bisa difusi, Gembok, Saran tim, Skill Card
+    app.js, home.js, screens.js, guides.js, style.css, theme.css, index.html  <- UI mobile
     i18n.js       <- teks UI Indonesia & English (tambah bahasa baru di sini)
   java/app/p4gsavetool/MainActivity.kt  <- WebView + file picker (SAF) + backup
 tests/core.test.js <- tes logika dengan Node (tanpa Android)

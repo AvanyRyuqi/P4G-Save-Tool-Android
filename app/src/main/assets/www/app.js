@@ -4,6 +4,7 @@
   const DB = window.P4G_DB;
   const CAT = P4G.buildCatalog(DB);
   const PK = P4GPersona.create(window.P4G_PERSONA_DATA, DB, P4G.xpForLevel);
+  const GUIDE = P4GGuide.create(window.P4G_PERSONA_DATA, PK, DB, CAT);
   const bridge = window.AndroidBridge || null;
   const STR = window.P4G_I18N;
   let lang = 'id';
@@ -461,6 +462,14 @@
     openSheet(t('el_team'), body, { full: true });
   }
 
+  /** Whether the save meets a Persona's unlock condition, or null when it has none. */
+  function unlockNote(id) {
+    const u = S && GUIDE.unlockState(S, id);
+    if (!u) return null;
+    if (u.open === null) return h('small', { class: 'unlock' }, t('fu_unlock', { c: u.text }));
+    return h('small', { class: 'unlock ' + (u.open ? 'ok' : 'warn') }, t(u.open ? 'lk_open' : 'lk_closed', { c: u.text, have: u.have }));
+  }
+
   // ---- fusion calculator (read-only)
   function showFusion(startId) {
     if (!S) return;
@@ -503,7 +512,7 @@
       if (!target) { head.append(h('p', { class: 'hint' }, t('fu_intro'))); return; }
       const special = !!get().special;
       head.append(h('p', { class: 'hint' }, label(target)));
-      if (PK.unlock(target)) head.append(h('p', { class: 'hint' }, t('fu_unlock', { c: PK.unlock(target) })));
+      if (PK.unlock(target)) head.append(unlockNote(target));
       if (PK.base(target).lvl > S.mcLevel) head.append(h('p', { class: 'hint warn' }, t('fu_level', { lv: S.mcLevel })));
       if (special) head.append(h('p', { class: 'hint' }, t('fu_special')));
       else head.append(h('div', { class: 'chips', style: 'margin-top:10px' }, [['pairs', 'fu_two'], ['triples', 'fu_three']].map(([m, k]) =>
@@ -1151,7 +1160,7 @@
 
   // ------------------------------------------------------------ advanced tools
   const compTotalIds = () => PK.registrable().filter((id) => id <= P4G.COMPENDIUM_COUNT);
-  const compRegistered = () => { const tot = new Set(compTotalIds()); return new Set(S.compendium.map((p) => p.id).filter((id) => tot.has(id))).size; };
+  const compRegistered = (save) => { const tot = new Set(compTotalIds()); return new Set((save || S).compendium.map((p) => p.id).filter((id) => tot.has(id))).size; };
 
   function showTools() {
     if (!S) return;
@@ -1160,6 +1169,8 @@
     handle = openSheet(t('tools'), h('div', null,
       opt(t('pl_title'), () => SCREENS.showPlanner()), opt(t('fu_title'), () => showFusion()), opt(t('dx_title'), () => SCREENS.showDex()),
       opt(t('sh_title'), () => SCREENS.showShadows()), opt(t('el_team'), showTeam), opt(t('cd_title'), () => SCREENS.showCard()),
+      opt(t('rd_title'), () => GUIDES.showReady()), opt(t('ad_title'), () => GUIDES.showAdvisor()), opt(t('lk_title'), () => GUIDES.showLocks()),
+      opt(t('du_title'), () => GUIDES.showDuel()), opt(t('sc_title'), () => GUIDES.showCards()),
       opt(t('doctor'), showDoctor), opt(t('goals'), showGoals), opt(t('timeline'), showTimeline),
       opt(t('sandbox'), showSandbox), opt(t('transfer'), showTransfer), opt(t('hex'), showHex)));
   }
@@ -1226,7 +1237,7 @@
     return {
       yen: { label: 'gm_yen', get: () => S.yen, max: 9999999 },
       level: { label: 'gm_level', get: () => S.mcLevel, max: 99 },
-      comp: { label: 'gm_comp', get: compRegistered, max: compTotalIds().length },
+      comp: { label: 'gm_comp', get: () => compRegistered(), max: compTotalIds().length },
       links: { label: 'gm_links', get: () => S.socialLinks.filter((l) => l.level >= 10).length, max: links },
       stats: { label: 'gm_stats', get: () => CAT.statNames.filter((n, st) => P4G.pointsToLevel(st, S.socialStats[st]) >= 5).length, max: 5 },
       slots: { label: 'gm_slots', get: () => S.mcSlots.filter((p) => p.id).length, max: 12 },
@@ -1498,17 +1509,31 @@
     return handle;
   }
 
+  /** The parsed save behind a slot of the folder scan, or null when it carries no readable contents. */
+  function previewOf(data) {
+    if (!data) return null;
+    try { return P4G.parse(fromB64(data)); } catch (e) { return null; }
+  }
+
   function showSlots(r) {
     const fmt = (ms) => { try { return new Date(ms).toLocaleString(lang === 'id' ? 'id-ID' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return ''; } };
     const list = h('div', { class: 'list' });
     let handle;
     r.slots.forEach((sl) => {
       const detail = [sl.info, Math.round(sl.size / 1024) + ' KB', fmt(sl.modified)].filter(Boolean).join(' · ');
-      list.append(h('div', { class: 'item tap', onclick: () => { handle.close(); bridge.openPath(sl.bin, sl.slot); } },
-        h('div', { class: 'name' }, h('b', null, (sl.dir ? sl.dir + '/' : '') + sl.name), h('small', null, detail)),
-        h('span', { class: 'hint' }, '›')));
+      const file = (sl.dir ? sl.dir + '/' : '') + sl.name;
+      const open = () => { handle.close(); bridge.openPath(sl.bin, sl.slot); };
+      const save = previewOf(sl.data);
+      list.append(save ? h('button', { class: 'item col slotcard', onclick: open },
+        h('div', { class: 'line' }, h('b', null, (save.firstname + ' ' + save.surname).trim() || 'Protagonist'), h('span', { class: 'lvbadge' }, 'Lv ' + save.mcLevel)),
+        h('div', { class: 'facts' }, h('span', null, t('hm_day', { day: save.day, phase: DB.phases[save.dayPhase] || '?' })), h('span', null, '¥ ' + save.yen.toLocaleString(lang === 'id' ? 'id-ID' : 'en-US'))),
+        h('small', null, t('cp_progress', { a: compRegistered(save), b: compTotalIds().length })),
+        h('small', null, file + ' · ' + detail))
+        : h('div', { class: 'item tap', onclick: open },
+          h('div', { class: 'name' }, h('b', null, file), h('small', null, detail)),
+          h('span', { class: 'hint' }, '›')));
     });
-    handle = openSheet(t('pick_slot'), h('div', null,
+    handle = openSheet(t('gl_title'), h('div', null,
       h('p', { class: 'hint', style: 'margin:0 0 10px;word-break:break-all' }, t('slots_found', { n: r.slots.length, path: r.root })),
       list,
       h('div', { class: 'toolbar', style: 'margin-top:12px' },
@@ -1605,7 +1630,14 @@
   const SCREENS = window.P4GScreens({
     h, t, openSheet, pick, toast, DB, PK, AFF_LABEL, affCell, personaName, skillName, skillSummary, protagName, bridge,
     ELEM_NAMES: P4GPersona.ELEMENTS.map((e) => SKILL_ELEMS[e]), elemName: (code) => SKILL_ELEMS[code] || code,
-    showSkillInfo, showFusion, state: () => S, slot: () => slotIdx, team: teamOf,
+    showSkillInfo, showFusion, unlockNote, state: () => S, slot: () => slotIdx, team: teamOf,
+  });
+  const GUIDES = window.P4GGuides({
+    h, t, openSheet, pick, toast, confirm: (message) => confirmDialog(message, t('ok')), DB, PK, GUIDE, affCell, personaName, skillName, skillSummary,
+    memberName, protagName, showSkillInfo, unlockNote, showDexEntry: SCREENS.showDexEntry, radar: SCREENS.radar,
+    ELEM_NAMES: P4GPersona.ELEMENTS.map((e) => SKILL_ELEMS[e]), state: () => S,
+    /** Records an edit made by a screen and redraws the tab behind it. */
+    changed: () => { markDirty(); commitSnap(); render(); },
   });
   const HOME = window.P4GHome({
     h, t, card, pips, DB, CAT, PK, personaName, protagName, metrics, dateAndName,
@@ -1617,11 +1649,21 @@
       if (member != null) { memberIdx = member; slotIdx = slot; }
       render(); mainEl.scrollTop = 0;
     },
-    tools: [
-      ['planner', 'pl_title', () => SCREENS.showPlanner()], ['fusion', 'fu_title', () => showFusion()], ['dex', 'dx_title', () => SCREENS.showDex()],
-      ['shadows', 'sh_title', () => SCREENS.showShadows()], ['team', 'el_team', showTeam], ['card', 'cd_title', () => SCREENS.showCard()],
-      ['doctor', 'doctor', showDoctor], ['goals', 'goals', showGoals], ['more', 'tools', showTools],
+    toolGroups: () => [
+      ['hm_group_persona', [
+        ['planner', 'pl_title', () => SCREENS.showPlanner()], ['fusion', 'fu_title', () => showFusion()], ['ready', 'rd_title', () => GUIDES.showReady()],
+        ['dex', 'dx_title', () => SCREENS.showDex()], ['duel', 'du_title', () => GUIDES.showDuel()], ['locks', 'lk_title', () => GUIDES.showLocks()],
+      ]],
+      ['hm_group_team', [
+        ['advisor', 'ad_title', () => GUIDES.showAdvisor()], ['shadows', 'sh_title', () => SCREENS.showShadows()], ['team', 'el_team', showTeam],
+      ]],
+      ['hm_group_save', [
+        ['cards', 'sc_title', () => GUIDES.showCards()], ['card', 'cd_title', () => SCREENS.showCard()],
+        hasFolderAccess() ? ['gallery', 'gl_title', openSaveFolder] : null,
+        ['doctor', 'doctor', showDoctor], ['goals', 'goals', showGoals], ['more', 'tools', showTools],
+      ].filter(Boolean)],
     ],
+    openDoctor: showDoctor,
   });
 
   build();

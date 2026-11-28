@@ -28,7 +28,7 @@ button { font: inherit; color: inherit; }
 .topbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; padding-top: calc(10px + env(safe-area-inset-top));
   background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { flex: 1; min-width: 0; }
-.brand b { display: block; font-size: calc(16px * var(--fz, 1)); letter-spacing: .02em; }
+.brand b { display: block; font-size: calc(16px * var(--fz, 1)); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand span { display: block; font-size: calc(12px * var(--fz, 1)); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand span.dirty::before { content: "● "; color: var(--accent); }
 .iconbtn { min-width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2);
@@ -264,3 +264,42 @@ table.sum { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
 .radar tspan { fill: var(--text); }
 .radar small { color: var(--muted); font-size: calc(11px * var(--fz, 1)); }
 .own { margin-left: 8px; padding: 0 6px; border: 1px solid var(--ok); border-radius: 3px; color: var(--ok); font-size: calc(11px * var(--fz, 1)); font-style: normal; white-space: nowrap; }
+
+/* tool groups on the home screen */
+h2.group { margin: 4px 0 8px; font-size: calc(16px * var(--fz, 1)); }
+
+/* play helpers */
+small.unlock { display: block; margin-top: 4px; }
+.ready .from { display: block; overflow-wrap: anywhere; font-weight: 700; }
+button.item.col { width: 100%; text-align: left; color: var(--text); cursor: pointer; font: inherit; }
+.item .line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.item .line b { min-width: 0; overflow-wrap: anywhere; }
+.tag { flex: none; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: calc(11px * var(--fz, 1)); }
+.lock.open .tag, .card-row.have .tag { border-color: var(--ok); color: var(--ok); font-weight: 700; }
+.lock.closed .tag { border-color: var(--danger); color: var(--danger); }
+.lock > .bar { display: block; margin-top: 4px; }
+.lock > .bar i { display: block; }
+.team-option { border: 1px solid var(--line); margin: 0; }
+.team-option .lineup { margin: 0; font-size: calc(19px * var(--fz, 1)); font-weight: 900; }
+.hint.ok { color: var(--ok); }
+.card-row .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.duelist { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; margin-bottom: 8px; padding-left: 10px; border-left: 6px solid var(--series); }
+.duelist small { grid-column: 1 / -1; color: var(--muted); }
+.a { --series: var(--accent); }
+.b { --series: #17b8bd; }
+.c { --series: #e25aa4; }
+.radar .shape.a, .radar .shape.b, .radar .shape.c { fill: var(--series); stroke: var(--series); fill-opacity: .16; }
+table.duel { table-layout: fixed; }
+table.duel th { overflow-wrap: anywhere; }
+table.duel tr > th:first-child { width: 4.6em; }
+table.duel th.a, table.duel th.b, table.duel th.c { border-bottom: 4px solid var(--series); }
+table.duel td.win { color: var(--ok); font-weight: 900; }
+.duelskills { display: grid; gap: 6px; align-items: start; }
+.duelskills > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-top: 4px; border-top: 4px solid var(--series); }
+.duelskills b { overflow-wrap: anywhere; font-size: calc(13px * var(--fz, 1)); }
+.duelskills button { min-height: 40px; padding: 4px; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; overflow-wrap: anywhere; font-size: calc(12px * var(--fz, 1)); cursor: pointer; }
+.duelskills button.shared { color: var(--muted); border-style: dashed; }
+
+/* save gallery */
+.slotcard .line b { font-size: calc(17px * var(--fz, 1)); }
+.slotcard .facts { display: flex; flex-wrap: wrap; gap: 2px 14px; font-weight: 700; }

@@ -77,6 +77,8 @@ class MainActivity : AppCompatActivity() {
     private var scanRoot: String? = null           // canonical path of the last scanned folder
     private var awaitingPermission = false
     private val saveNameRegex = Regex("(?i)data\\d+\\.bin")
+    private val PREVIEW_COUNT = 40
+    private val PREVIEW_MAX_BYTES = 262_144L
 
     private val openLauncher = registerForActivityResult(OpenDocumentsRW()) { uris ->
         if (uris.isNotEmpty()) handleOpened(uris)
@@ -476,6 +478,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** The save's bytes for the gallery in the slot picker, or "" when it is too big or cannot be read. */
+    private fun previewData(bin: File): String =
+        if (bin.length() > PREVIEW_MAX_BYTES) ""
+        else runCatching { Base64.encodeToString(bin.readBytes(), Base64.NO_WRAP) }.getOrDefault("")
+
     private fun doScan(path: String) {
         Thread {
             try {
@@ -489,6 +496,8 @@ class MainActivity : AppCompatActivity() {
                 val found = ArrayList<File>()
                 findSaves(root, 0, found)
                 val slots = JSONArray()
+                // only the most recent saves carry their contents, to keep the message to the page small
+                val preview = found.sortedByDescending { it.lastModified() }.take(PREVIEW_COUNT).toHashSet()
                 for (bin in found) {
                     val slot = slotFor(bin)
                     val rel = bin.parentFile?.canonicalPath?.removePrefix(canonical)?.trimStart('/') ?: ""
@@ -501,6 +510,7 @@ class MainActivity : AppCompatActivity() {
                             .put("size", bin.length())
                             .put("modified", bin.lastModified())
                             .put("info", slotInfo(slot))
+                            .put("data", if (bin in preview) previewData(bin) else "")
                     )
                 }
                 val result = JSONObject()

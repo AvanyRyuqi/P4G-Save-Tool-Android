@@ -90,6 +90,9 @@
 [data-skin=tv] .tile:active { transform: translateY(1px); }
 [data-skin=tv] .pips i { border-radius: 0; transform: skewX(-12deg); }
 
+[data-skin=tv] h2.group { font-family: var(--display); font-stretch: condensed; font-size: calc(21px * var(--fz, 1)); font-weight: 900; font-style: italic; }
+[data-skin=tv] .team-option { border: 0; }
+
 /* ---------------------------------------------------------------- sheets, dialogs, menu */
 [data-skin=tv] .sheet { border-radius: 8px 8px 0 0; }
 [data-skin=tv] .sheet header { position: relative; background: #ffd21a; border: 0; color: #17130a; border-radius: 8px 8px 0 0; padding-bottom: 16px; }

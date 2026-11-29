@@ -16,6 +16,7 @@ window.P4GHome = function (ui) {
     doctor: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
     goals: '<path d="M5 21V4h13l-3 4.500 3 4.500H5"/>',
     more: '<circle cx="5" cy="12" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="19" cy="12" r="1.500"/>',
+    schedule: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
     ready: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
     locks: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
     duel: '<path d="M12 4v16M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/>',

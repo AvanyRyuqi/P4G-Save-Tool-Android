@@ -303,3 +303,23 @@ table.duel td.win { color: var(--ok); font-weight: 900; }
 /* save gallery */
 .slotcard .line b { font-size: calc(17px * var(--fz, 1)); }
 .slotcard .facts { display: flex; flex-wrap: wrap; gap: 2px 14px; font-weight: 700; }
+
+/* Social Link schedule */
+.chips.days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.chips.days .chip { padding: 8px 4px; }
+div.item.slink { cursor: default; }
+.slink > small { display: block; overflow-wrap: anywhere; }
+details.fold { margin-top: 12px; }
+details.fold summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; }
+details.fold summary::before { content: '+'; width: 1em; }
+details.fold[open] summary::before { content: '\2212'; }
+.lesson p { margin: 6px 0; }
+.lesson p.ok { color: var(--ok); }
+.choice { margin: 12px 0; }
+.choice .ask { font-style: italic; overflow-wrap: anywhere; }
+.answer { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; margin-top: 4px; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; }
+.answer span { min-width: 0; overflow-wrap: anywhere; }
+.answer b { flex: none; color: var(--ok); }
+.answer.bad { border-color: var(--danger); }
+.answer.bad b { color: var(--danger); text-align: right; }
+.hint.url { overflow-wrap: anywhere; user-select: text; }

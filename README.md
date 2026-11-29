@@ -59,6 +59,21 @@ Ada di **Beranda** dan **⋮ ▸ Alat lanjutan**. Semuanya hanya membaca save, k
 * **Galeri save** (Android): daftar slot hasil pindai folder tampil sebagai kartu berisi nama, level, hari, Yen, dan
   Compendium. Isi dibaca untuk 40 file terbaru.
 
+## Jadwal Social Link
+
+Di **Beranda** dan **⋮ ▸ Alat lanjutan**. Pilih hari dan siang/malam di game: daftar yang bisa ditemui, rank berikutnya,
+jawaban beserta poinnya, syarat Persona untuk Margaret, dan tanda kalau protagonist membawa Persona dengan Arcana yang
+sama. Hanya membaca save.
+
+* Waktu diisi dari save. Hari dipilih sendiri, karena cara game menyimpan tanggal belum dipastikan.
+* Libur, ujian, kejadian cerita, dan syarat rank tidak diperhitungkan. Jadwal belum dicocokkan dengan game.
+* Link yang oleh sumber disebut "day and night on rainy days" tampil di kelompok **Kalau hujan** bila hari atau waktunya
+  di luar jadwal biasa.
+* Teks jadwal dan jawaban berbahasa Inggris, diadaptasi dari [Megami Tensei Wiki](https://megamitensei.fandom.com)
+  lewat [imcrazytwkr/persona-guide](https://github.com/imcrazytwkr/persona-guide). File `slink-data.js` berlisensi
+  **CC BY-SA 3.0**, terpisah dari lisensi MIT: lihat [LICENSE-slink-data.md](LICENSE-slink-data.md). Dibuat ulang dengan
+  `python3 -I tools/gen_slink_data.py <folder-clone>`.
+
 ## Data Persona, elemen, dan fusion
 
 * **Persona baru langsung lengkap**: memilih Persona di slot kosong mengisi level dasar, XP, stat, dan skill bawaan.
@@ -150,6 +165,7 @@ app/src/main/
     p4g-planner.js, p4g-shadows.js, shadow-data.js, p4g-card.js <- perakit Persona, Buku Bayangan, Kartu Siaran
     p4g-dex.js    <- logika Ensiklopedia Persona dan grafik stat
     p4g-guide.js  <- logika Bisa difusi, Gembok, Saran tim, Skill Card
+    p4g-schedule.js, slink-data.js <- Jadwal Social Link (data: CC BY-SA 3.0)
     app.js, home.js, screens.js, guides.js, style.css, theme.css, index.html  <- UI mobile
     i18n.js       <- teks UI Indonesia & English (tambah bahasa baru di sini)
   java/app/p4gsavetool/MainActivity.kt  <- WebView + file picker (SAF) + backup
@@ -202,6 +218,9 @@ Semua offset dan format data identik dengan aslinya. Beberapa perilaku yang beri
 
 P4G Save Tool asli: Fennec-kun dengan bantuan TGE, Shrinefox, dan Pan dari [Amicitia](http://s15.zetaboards.com/Amicitia/index/).
 Dimungkinkan oleh [HENkaku](https://henkaku.xyz). Lisensi MIT, lihat `LICENSE.txt`.
+
+Data Social Link: para kontributor [Megami Tensei Wiki](https://megamitensei.fandom.com), lewat
+[imcrazytwkr/persona-guide](https://github.com/imcrazytwkr/persona-guide), CC BY-SA 3.0 (`LICENSE-slink-data.md`).
 
 ### Update: manual level entry
 Level (protagonist and every Persona) and ST/MA/DE/AG/LU now have a numeric box next to the slider — type the number directly (values clamp to the valid range). Hero name fields only accept printable ASCII, as the game requires.

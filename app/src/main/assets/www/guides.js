@@ -1,6 +1,6 @@
 /*
- * P4G Save Tool - play helper screens: fuse now, locked Personas, party advice, Persona duel and the skill
- * card book. Only "use this party" writes to the save, and only after asking.
+ * P4G Save Tool - play helper screens: fuse now, locked Personas, party advice, Persona duel, the skill
+ * card book and the Social Link schedule. Only "use this party" writes to the save, and only after asking.
  * app.js hands over its helpers.
  */
 window.P4GGuides = function (ui) {
@@ -238,5 +238,92 @@ window.P4GGuides = function (ui) {
     openSheet(t('sc_title'), h('div', null, head, body), { full: true });
   }
 
-  return { showReady, showLocks, showAdvisor, showDuel, showCards };
+  // ================================================================ Social Link schedule
+  const SCHED = ui.SCHED;
+  const slinkData = window.P4G_SLINK_DATA;
+  const sched = { day: null, time: null };
+  const stored = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
+  const store = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { /* storage unavailable */ } };
+  const weekdays = () => t('sl_days').split(',');
+  const routeName = (r) => ({ romance: t('sl_route_romance'), friendship: t('sl_route_friendship'), accomplice: t('sl_route_accomplice'), normal: t('sl_route_normal'), falseRomance: t('sl_route_false') }[r] || r);
+  const daysText = (days) => (days.length === 7 ? t('sl_every_day') : days.map((d) => weekdays()[d]).join(', '));
+  const slotText = (slots) => slots.map(([time, days]) => t('sl_' + time) + ': ' + daysText(days)).join(' · ');
+
+  function showLesson(s) {
+    const S = ui.state();
+    const entry = s.entry;
+    const body = h('div', { class: 'lesson' }, hint(entry.place + ' · ' + entry.avail));
+    if (!s.started) body.append(h('p', null, h('b', null, t('sl_start') + ' '), entry.unlock));
+    if (s.matching.length) body.append(h('p', { class: 'ok' }, t('sl_match', { names: s.matching.map(personaName).join(', ') })));
+    else if (!entry.story) body.append(hint(t('sl_no_match', { arcana: s.race })));
+    const parts = SCHED.lesson(s.key, s.next, s.romance);
+    if (!parts.length) body.append(h('p', { class: 'empty' }, t('sl_no_rank')));
+    parts.forEach((part) => {
+      body.append(heading(t('sl_rank', { n: s.next }) + (part.route ? ' (' + routeName(part.route) + ')' : '')));
+      if (part.req) body.append(h('p', null, part.req));
+      const wanted = SCHED.request(S, part.req);
+      if (wanted) {
+        body.append(h('button', { class: 'btn small', onclick: () => ui.showDexEntry(wanted.persona) }, personaName(wanted.persona) + ' + ' + skillName(wanted.skill)),
+          h('p', { class: wanted.state === 'ready' ? 'ok' : 'warn' }, t('sl_req_' + wanted.state)));
+      }
+      if (!part.choices.length) body.append(hint(t('sl_no_choice')));
+      part.choices.forEach((c) => body.append(h('div', { class: 'choice' },
+        h('p', { class: 'ask' }, c.prompt + (c.route ? ' (' + routeName(c.route) + ')' : '')),
+        c.answers.map((a) => h('div', { class: 'answer' + (a.effect ? ' bad' : '') }, h('span', null, a.text),
+          h('b', null, a.effect ? t('sl_effect_' + a.effect) : a.route ? routeName(a.route) : '+' + a.points))))));
+      if (part.gets.length) body.append(hint(t('sl_gets', { list: part.gets.join(', ') })));
+    });
+    body.append(heading(t('sl_source')), hint(t('sl_license')), hint(slinkData.wiki + entry.page, 'url'));
+    openSheet(entry.name, body, { full: true });
+  }
+
+  function showSchedule() {
+    const S = ui.state();
+    if (!S) return;
+    if (sched.day == null) { const d = Number(stored('p4g-weekday')); sched.day = d >= 0 && d < 7 ? d : 0; }
+    // the save knows the time of day; the phases after school ends are the night ones
+    sched.time = DB.phases[S.dayPhase] === 'Evening' ? 'night' : 'day';
+    const head = h('div'), body = h('div', { class: 'list', 'aria-live': 'polite' });
+    const open = new Set();
+    function row(s) {
+      const state = !s.next ? t('sl_max') : s.started ? t('sl_progress', { a: s.level, b: s.next }) : t('sl_not_started');
+      const when = s.slots && !['now', 'fresh'].includes(s.group) ? slotText(s.slots) : '';
+      return h(s.next ? 'button' : 'div', { class: 'item col slink ' + s.group, onclick: s.next ? () => showLesson(s) : null },
+        h('div', { class: 'line' }, h('b', null, s.entry.name), h('span', { class: 'tag' }, state)),
+        h('small', null, s.entry.arcana + ' · ' + s.entry.place),
+        when ? h('small', null, when) : null,
+        s.group === 'rain' ? h('small', { class: 'warn' }, s.entry.avail) : null,
+        s.group === 'fresh' ? h('small', null, s.entry.unlock) : null,
+        s.group === 'closed' ? h('small', null, t('sl_closed_by', { name: slinkData.links[s.blockedBy].name })) : null,
+        s.matching.length && s.next && s.group !== 'story' ? h('small', { class: 'ok' }, t('sl_match_short')) : null);
+    }
+    function paintHead() {
+      head.replaceChildren(
+        h('p', { class: 'hint', style: 'margin-top:0' }, t('sl_intro')),
+        chips(weekdays().map((name, d) => [d, name]), sched.day, (d) => { sched.day = d; store('p4g-weekday', String(d)); paintHead(); paint(); }, 'wrap days'),
+        chips(P4GSchedule.TIMES.map((x) => [x, t('sl_' + x)]), sched.time, (x) => { sched.time = x; paintHead(); paint(); }, 'wrap'));
+    }
+    function paint() {
+      const groups = SCHED.today(S, sched);
+      body.replaceChildren();
+      const add = (name, collapsed) => {
+        const list = groups[name].map((s) => Object.assign(s, { group: name }));
+        if (name !== 'now' && !list.length) return;
+        const title = t('sl_group_' + name) + ' (' + list.length + ')';
+        const rows = list.length ? list.map(row) : [h('p', { class: 'empty' }, t('sl_nobody'))];
+        if (!collapsed) { body.append(heading(title), ...rows); return; }
+        const box = h('details', { class: 'fold' }, h('summary', null, title), h('div', { class: 'list' }, rows));
+        box.open = open.has(name);
+        box.addEventListener('toggle', () => { if (box.open) open.add(name); else open.delete(name); });
+        body.append(box);
+      };
+      add('now'); add('fresh'); add('rain');
+      ['other', 'story', 'done', 'closed'].forEach((name) => add(name, true));
+      body.append(hint(t('sl_limits')), hint(t('sl_license')));
+    }
+    paintHead(); paint();
+    openSheet(t('sl_title'), h('div', null, head, body), { full: true });
+  }
+
+  return { showReady, showLocks, showAdvisor, showDuel, showCards, showSchedule };
 };

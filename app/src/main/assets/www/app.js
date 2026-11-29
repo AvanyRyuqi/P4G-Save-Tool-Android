@@ -5,6 +5,7 @@
   const CAT = P4G.buildCatalog(DB);
   const PK = P4GPersona.create(window.P4G_PERSONA_DATA, DB, P4G.xpForLevel);
   const GUIDE = P4GGuide.create(window.P4G_PERSONA_DATA, PK, DB, CAT);
+  const SCHED = P4GSchedule.create(window.P4G_SLINK_DATA, window.P4G_PERSONA_DATA.personas, DB, CAT, P4GGuide.LINKS);
   const bridge = window.AndroidBridge || null;
   const STR = window.P4G_I18N;
   let lang = 'id';
@@ -1170,7 +1171,7 @@
       opt(t('pl_title'), () => SCREENS.showPlanner()), opt(t('fu_title'), () => showFusion()), opt(t('dx_title'), () => SCREENS.showDex()),
       opt(t('sh_title'), () => SCREENS.showShadows()), opt(t('el_team'), showTeam), opt(t('cd_title'), () => SCREENS.showCard()),
       opt(t('rd_title'), () => GUIDES.showReady()), opt(t('ad_title'), () => GUIDES.showAdvisor()), opt(t('lk_title'), () => GUIDES.showLocks()),
-      opt(t('du_title'), () => GUIDES.showDuel()), opt(t('sc_title'), () => GUIDES.showCards()),
+      opt(t('du_title'), () => GUIDES.showDuel()), opt(t('sc_title'), () => GUIDES.showCards()), opt(t('sl_title'), () => GUIDES.showSchedule()),
       opt(t('doctor'), showDoctor), opt(t('goals'), showGoals), opt(t('timeline'), showTimeline),
       opt(t('sandbox'), showSandbox), opt(t('transfer'), showTransfer), opt(t('hex'), showHex)));
   }
@@ -1634,7 +1635,7 @@
   });
   const GUIDES = window.P4GGuides({
     h, t, openSheet, pick, toast, confirm: (message) => confirmDialog(message, t('ok')), DB, PK, GUIDE, affCell, personaName, skillName, skillSummary,
-    memberName, protagName, showSkillInfo, unlockNote, showDexEntry: SCREENS.showDexEntry, radar: SCREENS.radar,
+    memberName, protagName, showSkillInfo, unlockNote, showDexEntry: SCREENS.showDexEntry, radar: SCREENS.radar, SCHED,
     ELEM_NAMES: P4GPersona.ELEMENTS.map((e) => SKILL_ELEMS[e]), state: () => S,
     /** Records an edit made by a screen and redraws the tab behind it. */
     changed: () => { markDirty(); commitSnap(); render(); },
@@ -1655,7 +1656,8 @@
         ['dex', 'dx_title', () => SCREENS.showDex()], ['duel', 'du_title', () => GUIDES.showDuel()], ['locks', 'lk_title', () => GUIDES.showLocks()],
       ]],
       ['hm_group_team', [
-        ['advisor', 'ad_title', () => GUIDES.showAdvisor()], ['shadows', 'sh_title', () => SCREENS.showShadows()], ['team', 'el_team', showTeam],
+        ['schedule', 'sl_title', () => GUIDES.showSchedule()], ['advisor', 'ad_title', () => GUIDES.showAdvisor()], ['shadows', 'sh_title', () => SCREENS.showShadows()],
+        ['team', 'el_team', showTeam],
       ]],
       ['hm_group_save', [
         ['cards', 'sc_title', () => GUIDES.showCards()], ['card', 'cd_title', () => SCREENS.showCard()],

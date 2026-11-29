@@ -709,3 +709,87 @@ test('skill cards map items to skills and to the Persona they come from', () => 
   assert.deepStrictEqual([agi.item, agi.skill, agi.count, agi.sourceId, agi.haveSource], [1537, sid('Agi'), 3, pid('Ukobach'), true]);
   assert.ok(list.filter((c) => c.source && !c.sourceId).length === 0, JSON.stringify(list.filter((c) => c.source && !c.sourceId).map((c) => c.source)));
 });
+
+const P4GSchedule = require('../app/src/main/assets/www/p4g-schedule.js');
+const slinks = require('../app/src/main/assets/www/slink-data.js');
+function scheduleKit() {
+  const kit = guideKit();
+  const SCHED = P4GSchedule.create(slinks, kit.data.personas, kit.full, kit.cat, P4GGuide.LINKS);
+  const withLinks = (...records) => Object.assign(kit.blank(), { socialLinks: records.map(([id, level]) => ({ id, level, progress: 0, flag: 0 })) });
+  const keys = (list) => list.map((s) => s.key);
+  return Object.assign(kit, { SCHED, withLinks, keys });
+}
+
+test('social link data covers the save catalog and matches its arcana', () => {
+  const { cat, SCHED } = scheduleKit();
+  const ids = Object.values(slinks.links).flatMap((l) => l.ids);
+  assert.strictEqual(new Set(ids).size, ids.length);
+  assert.deepStrictEqual(ids.slice().sort((a, b) => a - b), cat.socialLinkIDs.map((l) => l.id).filter((id) => id).sort((a, b) => a - b));
+  for (const [key, link] of Object.entries(slinks.links)) {
+    for (const id of link.ids) {
+      // "Fellow Athletes (Kou)" names the person in brackets, "Rise (GF)" before them
+      const name = cat.socialLinkIDs.find((l) => l.id === id).name;
+      const club = /^Fellow Athletes \((\w+)\)$/.exec(name);
+      const person = club ? club[1] : name.replace(/ \(.*\)$/, '').replace(/^The /, '');
+      assert.ok(link.name.includes(person), key + ': ' + name + ' / ' + link.name);
+    }
+    assert.ok(SCHED.status(scheduleKit().blank(), key).race, key);
+    assert.deepStrictEqual([...new Set(link.ranks.map((r) => r.n))], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], key);
+    assert.ok(link.story || link.byRank || link.when.every(([time, days]) => P4GSchedule.TIMES.includes(time) && days.length), key);
+  }
+});
+
+test('schedule groups links by weekday, time, rank and club', () => {
+  const { SCHED, withLinks, keys, per } = scheduleKit();
+  // Yosuke rank 3, Yukiko (girlfriend) maxed, basketball started, Adachi rank 2
+  const save = withLinks([7, 3], [6, 10], [16, 1], [31, 2]);
+  const monday = SCHED.today(save, { day: 0, time: 'day' });
+  assert.ok(keys(monday.now).includes('magician'));
+  assert.ok(keys(monday.now).includes('jester') === false, 'rank 3 of Adachi is a night event');
+  assert.ok(keys(SCHED.today(save, { day: 0, time: 'night' }).now).includes('jester'));
+  assert.ok(keys(monday.other).includes('strength-basketball'));
+  assert.ok(keys(monday.closed).includes('strength-soccer'));
+  assert.deepStrictEqual(keys(monday.done), ['priestess']);
+  assert.ok(keys(monday.story).includes('fool'));
+  assert.ok(keys(monday.fresh).includes('hanged'));
+  assert.ok(keys(monday.rain).includes('tower'), 'a night link the source also lists for rainy days');
+  const all = Object.values(monday).flat().length;
+  assert.strictEqual(all, Object.keys(slinks.links).length);
+  assert.ok(keys(SCHED.today(save, { day: 1, time: 'day' }).now).includes('strength-basketball'));
+  // after rank 6 Adachi follows the story
+  assert.ok(keys(SCHED.today(withLinks([31, 6]), { day: 0, time: 'day' }).story).includes('jester'));
+  // a Persona of the same arcana among the protagonist's is reported
+  const held = withLinks([7, 3]);
+  held.mcSlots[0] = per('Izanagi'); // Fool
+  assert.deepStrictEqual(SCHED.status(held, 'fool').matching, [held.mcSlots[0].id]);
+  assert.deepStrictEqual(SCHED.status(held, 'magician').matching, []);
+});
+
+test('next rank answers follow the route of the save', () => {
+  const { SCHED, withLinks, per, pid, sid } = scheduleKit();
+  assert.strictEqual(SCHED.status(withLinks([5, 4]), 'priestess').next, 5);
+  assert.strictEqual(SCHED.status(withLinks([6, 10]), 'priestess').next, 0);
+  assert.strictEqual(SCHED.status(withLinks([6, 9]), 'priestess').romance, true);
+  const routes = (key, rank, romance) => SCHED.lesson(key, rank, romance).flatMap((p) => p.choices.flatMap((c) => [c.route].concat(c.answers.map((a) => a.route))));
+  for (const [key, link] of Object.entries(slinks.links)) {
+    for (let n = 1; n <= 10; n++) {
+      assert.ok(SCHED.lesson(key, n, false).length, key + ' ' + n);
+      assert.ok(SCHED.lesson(key, n, true).length, 'romance ' + key + ' ' + n);
+      assert.ok(!routes(key, n, true).includes('friendship'), key + ' ' + n);
+    }
+  }
+  assert.ok(routes('priestess', 10, false).includes('friendship'));
+  // harmful answers are listed last
+  const bad = SCHED.lesson('moon', 3, false).flatMap((p) => p.choices).find((c) => c.answers.some((a) => a.effect === 'reverse'));
+  assert.strictEqual(bad.answers[bad.answers.length - 1].effect, 'reverse');
+  // Margaret asks for a Persona with a skill
+  const save = withLinks([20, 1]);
+  const req = SCHED.lesson('empress', 2, false)[0].req;
+  assert.deepStrictEqual(SCHED.request(save, req), { persona: pid('Ippon-Datara'), skill: sid('Sukukaja'), state: 'missing' });
+  save.mcSlots[0] = per('Ippon-Datara');
+  assert.strictEqual(SCHED.request(save, req).state, 'skill');
+  save.mcSlots[0] = per('Ippon-Datara', ['Sukukaja']);
+  assert.strictEqual(SCHED.request(save, req).state, 'ready');
+  for (let n = 2; n <= 10; n++) assert.ok(SCHED.request(save, SCHED.lesson('empress', n, false)[0].req), 'Margaret rank ' + n);
+  assert.strictEqual(SCHED.request(save, 'Expression 2 (Eloquent).'), null);
+});

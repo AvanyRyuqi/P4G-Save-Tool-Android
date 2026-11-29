@@ -148,9 +148,9 @@ test('i18n: both languages have identical keys/placeholders and app.js only uses
   assert.deepStrictEqual(Object.keys(id).sort(), Object.keys(en).sort());
   const ph = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
   for (const k of Object.keys(id)) assert.strictEqual(ph(id[k]), ph(en[k]), 'placeholders differ: ' + k);
-  const ui = ['app.js', 'screens.js', 'guides.js', 'home.js'].map((f) => fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www', f), 'utf8')).join('\n');
+  const ui = ['app.js', 'screens.js', 'guides.js', 'home.js', 'pages.js'].map((f) => fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www', f), 'utf8')).join('\n');
   const used = new Set([...ui.matchAll(/\bt\('([a-z_0-9]+)'[,)]/g)].map((m) => m[1]));
-  ['tab_home', 'tab_stats', 'tab_inv', 'tab_social', 'tab_comp'].forEach((k) => used.add(k)); // used via TABS
+  ['tab_home', 'tab_team', 'tab_persona', 'tab_inv', 'tab_world', 'tab_comp'].forEach((k) => used.add(k)); // used via TABS
   for (const k of used) assert.ok(k in en, 'missing i18n key: ' + k);
   // error codes thrown by the core / sent by Kotlin need an err_* text
   for (const c of ['too_small', 'not_binslot', 'open_fail', 'save_fail', 'slot_save_fail', 'slot_not_saved', 'invalid_data', 'perm_denied', 'scan_fail']) assert.ok(('err_' + c) in en, c);

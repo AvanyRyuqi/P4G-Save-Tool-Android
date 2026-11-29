@@ -33,7 +33,6 @@
   let slotName = '';
   let dirty = false;
   let tab = 'home';
-  let memberIdx = 0;       // 0 = protagonist, 1..7 = party in file order
   let slotIdx = 0;         // persona slot of protagonist (0..11)
   let invSection = 0;
   let invFilter = '';
@@ -137,16 +136,26 @@
   function openSheet(title, bodyEl, opts) {
     opts = opts || {};
     const scrim = h('div', { class: 'scrim' });
-    const close = () => { const i = modals.indexOf(entry); if (i >= 0) modals.splice(i, 1); scrim.remove(); if (opts.onClose) opts.onClose(); };
-    const sheet = h('div', { class: 'sheet' + (opts.full ? ' full' : '') },
-      h('header', null, h('h4', null, title), h('button', { class: 'iconbtn', onclick: close, 'aria-label': t('close') }, '✕')),
-      h('div', { class: 'body' }, bodyEl));
+    const close = () => { const i = modals.indexOf(entry); if (i < 0) return; modals.splice(i, 1); scrim.remove(); if (opts.onClose) opts.onClose(); };
+    // a full sheet is a page of its own, left with a back button; the rest slide up over the current one
+    const leave = h('button', { class: 'iconbtn leave', onclick: close, 'aria-label': t(opts.full ? 'back' : 'close') }, opts.full ? '‹' : '✕');
+    const heading = h('h4');
+    const box = h('div', { class: 'body' });
+    const sheet = h('div', { class: 'sheet' + (opts.full ? ' full' : '') }, h('header', null, opts.full ? [leave, heading] : [heading, leave]), box);
+    const paint = () => {
+      const y = box.scrollTop;
+      heading.textContent = typeof title === 'function' ? title() : title;
+      if (opts.build) box.replaceChildren(opts.build());
+      box.scrollTop = y;
+    };
+    if (!opts.build) box.append(bodyEl);
+    paint();
     scrim.append(sheet);
     scrim.addEventListener('click', (e) => { if (e.target === scrim) close(); });
-    const entry = { close };
+    const entry = { close, refresh: opts.build ? paint : null };
     modals.push(entry);
     document.body.append(scrim);
-    return { close, sheet };
+    return { close, sheet, refresh: paint, top: () => { box.scrollTop = 0; } };
   }
   function confirmDialog(message, okLabel, danger) {
     return new Promise((resolve) => {
@@ -601,72 +610,40 @@
     paintBuilds();
   }
 
-  // ------------------------------------------------------------------- tabs
-  function statsTab() {
-    const wrap = h('div');
-    // member chips
-    const chips = h('div', { class: 'chips' });
-    for (let i = 0; i < 8; i++) {
-      chips.append(h('button', { class: 'chip' + (i === memberIdx ? ' on' : ''), onclick: () => { memberIdx = i; slotIdx = 0; render(); } }, memberName(i).split(' ')[0] || memberName(i)));
-    }
-    wrap.append(chips);
-
-    if (memberIdx === 0) {
-      const mcXpInput = numField(() => S.mcXp, (v) => { S.mcXp = v; }, 0, 4294967295);
-      wrap.append(card(t('protagonist'),
-        row(t('yen'), numField(() => S.yen, (v) => { S.yen = v; }, 0, 4294967295)),
-        slider('Lv', () => S.mcLevel, (v) => {
-          S.mcLevel = v;
-          if (autoXp()) { S.mcXp = P4G.xpForLevel(v); mcXpInput.value = String(S.mcXp); }
-        }, 1, 255, 99),
-        h('div', { class: 'row' }, h('label', null, t('total_xp')), h('div', { class: 'grow' }, mcXpInput),
-          h('button', { class: 'btn small', onclick: () => { S.mcXp = P4G.xpForLevel(S.mcLevel); mcXpInput.value = String(S.mcXp); markDirty(); } }, t('from_level')))));
-    }
-
-    // persona
-    let p;
-    const slotRow = [];
-    if (memberIdx === 0) {
-      const chipsSlot = h('div', { class: 'chips' });
-      for (let i = 0; i < 12; i++) chipsSlot.append(h('button', { class: 'chip' + (i === slotIdx ? ' on' : ''), onclick: () => { slotIdx = i; render(); } }, t('slot_n', { n: i + 1 })));
-      slotRow.push(chipsSlot);
-      p = S.mcSlots[slotIdx];
-    } else {
-      p = S.memberPersona[memberIdx];
-    }
-    wrap.append(card(t('persona'), slotRow, personaEditor(p, { idPicker: true, onIdChange: render })));
-
-    // equipment
-    const eq = CAT.members[memberIdx].equipId;
-    if (memberIdx === 4) {
-      wrap.append(card(t('equipment'), h('p', { class: 'hint' }, t('rise_no_equip'))));
-    } else {
-      const wl = CAT.weaponsByMember[eq];
-      wrap.append(card(t('equipment'),
-        row(t('weapon'), selectField(wl, () => S.equip.weapon[eq], (id) => { S.equip.weapon[eq] = id; }, t('weapon'))),
-        row(t('armor'), selectField(CAT.armor, () => S.equip.armor[eq], (id) => { S.equip.armor[eq] = id; }, t('armor'))),
-        row(t('accessory'), selectField(CAT.accessories, () => S.equip.accessory[eq], (id) => { S.equip.accessory[eq] = id; }, t('accessory'))),
-        row(t('costume'), selectField(CAT.costumes, () => S.equip.costume[eq], (id) => { S.equip.costume[eq] = id; }, t('costume')))));
-    }
-
-    if (memberIdx === 0) {
-      // social stats
-      const sc = card(t('social_stats'));
-      CAT.statNames.forEach((nm, st) => {
-        const lvls = CAT.statLevels[st].map((n, i) => ({ id: i + 1, name: n, sub: 'Lv ' + (i + 1) }));
-        const pts = h('small', { class: 'hint' });
-        const paint = () => { pts.textContent = t('points', { n: S.socialStats[st] }); };
-        const sel = selectField(lvls, () => P4G.pointsToLevel(st, S.socialStats[st]),
-          (lv) => { S.socialStats[st] = P4G.levelToPoints(st, lv); paint(); }, nm);
-        paint();
-        sc.append(row(nm, sel), h('div', { style: 'margin:-4px 0 6px 106px' }, pts));
-      });
-      // party config
-      wrap.append(sc, card(t('party_config'), [0, 1, 2].map((i) =>
-        row(t('member_n', { n: i + 1 }), selectField(CAT.partyChoices, () => S.party[i], (id) => { S.party[i] = id; }, t('member_n', { n: i + 1 }))))));
-    }
-    return wrap;
+  // ------------------------------------------------------------------- cards used by the pages
+  function protagonistCard() {
+    const mcXpInput = numField(() => S.mcXp, (v) => { S.mcXp = v; }, 0, 4294967295);
+    return card(t('protagonist'),
+      row(t('yen'), numField(() => S.yen, (v) => { S.yen = v; }, 0, 4294967295)),
+      slider('Lv', () => S.mcLevel, (v) => {
+        S.mcLevel = v;
+        if (autoXp()) { S.mcXp = P4G.xpForLevel(v); mcXpInput.value = String(S.mcXp); }
+      }, 1, 255, 99),
+      h('div', { class: 'row' }, h('label', null, t('total_xp')), h('div', { class: 'grow' }, mcXpInput),
+        h('button', { class: 'btn small', onclick: () => { S.mcXp = P4G.xpForLevel(S.mcLevel); mcXpInput.value = String(S.mcXp); markDirty(); } }, t('from_level'))));
   }
+  function equipmentCard(member) {
+    const eq = CAT.members[member].equipId;
+    if (member === 4) return card(t('equipment'), h('p', { class: 'hint' }, t('rise_no_equip')));
+    const slotRow = (key, list) => row(t(key), selectField(list, () => S.equip[key][eq], (id) => { S.equip[key][eq] = id; }, t(key)));
+    return card(t('equipment'), slotRow('weapon', CAT.weaponsByMember[eq]), slotRow('armor', CAT.armor),
+      slotRow('accessory', CAT.accessories), slotRow('costume', CAT.costumes));
+  }
+  function socialStatsCard() {
+    const sc = card(t('social_stats'));
+    CAT.statNames.forEach((nm, st) => {
+      const lvls = CAT.statLevels[st].map((n, i) => ({ id: i + 1, name: n, sub: 'Lv ' + (i + 1) }));
+      const pts = h('small', { class: 'hint' });
+      const paint = () => { pts.textContent = t('points', { n: S.socialStats[st] }); };
+      const sel = selectField(lvls, () => P4G.pointsToLevel(st, S.socialStats[st]),
+        (lv) => { S.socialStats[st] = P4G.levelToPoints(st, lv); paint(); }, nm);
+      paint();
+      sc.append(row(nm, sel), h('div', { style: 'margin:-4px 0 6px 106px' }, pts));
+    });
+    return sc;
+  }
+  const partyCard = () => card(t('party_config'), [0, 1, 2].map((i) =>
+    row(t('member_n', { n: i + 1 }), selectField(CAT.partyChoices, () => S.party[i], (id) => { S.party[i] = id; render(); }, t('member_n', { n: i + 1 })))));
 
   function inventoryTab() {
     const wrap = h('div');
@@ -745,13 +722,7 @@
     const wrap = h('div');
     const search = h('input', { class: 'search', type: 'text', placeholder: t('comp_search'), value: compFilter });
     const listEl = h('div', { class: 'list' });
-    const openEditor = (pe) => {
-      const handle = openSheet(personaName(pe.id) + '  (#' + pe.id + ')', h('div', null,
-        personaEditor(pe, { idPicker: false }),
-        h('div', { style: 'margin-top:12px' }, h('button', { class: 'btn danger', style: 'width:100%', onclick: () => {
-          S.compendium.splice(S.compendium.indexOf(pe), 1); markDirty(); handle.close(); renderList();
-        } }, t('comp_remove')))), { full: true, onClose: renderList });
-    };
+    const openEditor = (pe) => PAGES.openPersona('comp', pe.id);
     const add = h('button', { class: 'btn accent', onclick: async () => {
       const opts = CAT.personae.filter((x) => x.id !== 0).map((x) => ({ id: x.id, name: x.name, sub: S.compendium.some((c) => c.id === x.id) ? t('registered') : '#' + x.id }));
       const id = await pick(t('comp_add_title'), opts);
@@ -804,36 +775,49 @@
     return wrap;
   }
 
-  /** Date and protagonist name, shown at the end of the home screen. */
-  function dateAndName(changed) {
+  function dateCard() {
     const phases = DB.phases.map((n, i) => ({ id: i, name: n }));
+    return card(t('date'), row(t('day'), numField(() => S.day, (v) => { S.day = v; }, 0, 255)),
+      row(t('phase'), selectField(phases, () => S.dayPhase, (v) => { S.dayPhase = v; }, t('phase'))),
+      row(t('next_day'), numField(() => S.nextDay, (v) => { S.nextDay = v; }, 0, 255)),
+      row(t('next_phase'), selectField(phases, () => S.nextDayPhase, (v) => { S.nextDayPhase = v; }, t('next_phase'))));
+  }
+  function nameCard() {
     const nameInput = (key) => {
       const i = h('input', { type: 'text', value: S[key], autocomplete: 'off' });
       i.addEventListener('input', () => {
         const clean = i.value.replace(/[^\x21-\x7e]/g, '').slice(0, 9);
         if (clean !== i.value) i.value = clean;
-        S[key] = clean; markDirty(); changed();
+        S[key] = clean; markDirty();
       });
       return i;
     };
-    return h('div', null,
-      card(t('date'), row(t('day'), numField(() => S.day, (v) => { S.day = v; changed(); }, 0, 255)),
-        row(t('phase'), selectField(phases, () => S.dayPhase, (v) => { S.dayPhase = v; changed(); }, t('phase'))),
-        row(t('next_day'), numField(() => S.nextDay, (v) => { S.nextDay = v; }, 0, 255)),
-        row(t('next_phase'), selectField(phases, () => S.nextDayPhase, (v) => { S.nextDayPhase = v; }, t('next_phase')))),
-      card(t('hero_name'), row(t('first_name'), nameInput('firstname')), row(t('surname'), nameInput('surname')),
-        h('p', { class: 'hint' }, t('name_hint'))));
+    return card(t('hero_name'), row(t('first_name'), nameInput('firstname')), row(t('surname'), nameInput('surname')),
+      h('p', { class: 'hint' }, t('name_hint')));
   }
 
   // ----------------------------------------------------------- shell / chrome
   const ICONS = {
-    stats: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
-    inv: '<svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v10l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v10"/></svg>',
-    social: '<svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 6-8 11-8 11z"/></svg>',
-    comp: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
     home: '<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg>',
+    team: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3.500-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18 14.500c2.300.8 3.500 2.800 3.500 5.500"/></svg>',
+    persona: '<svg viewBox="0 0 24 24"><path d="M4 5c5-2 11-2 16 0 0 9-3 15-8 15S4 14 4 5z"/><path d="M8 10h2.500M13.500 10H16M9.500 15c1.500 1 3.500 1 5 0"/></svg>',
+    items: '<svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v10l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v10"/></svg>',
+    world: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18z"/></svg>',
   };
-  const TABS = [['home', 'tab_home', () => HOME.tab()], ['stats', 'tab_stats', statsTab], ['inv', 'tab_inv', inventoryTab], ['social', 'tab_social', socialTab], ['comp', 'tab_comp', compendiumTab]];
+  const TABS = [['home', 'tab_home', () => HOME.tab()], ['team', 'tab_team', () => PAGES.teamTab()], ['persona', 'tab_persona', () => PAGES.personaTab()],
+    ['items', 'tab_inv', () => PAGES.itemsTab()], ['world', 'tab_world', () => PAGES.worldTab()]];
+  /** Switches the bottom menu, with a short "changing channel" flash in the TV look. */
+  function switchTab(key) {
+    const changed = key !== tab;
+    tab = key; render(); mainEl.scrollTop = 0;
+    if (!changed) return;
+    mainEl.classList.remove('zap');
+    void mainEl.offsetWidth; // restarts the animation
+    mainEl.dataset.channel = 'CH ' + (TABS.findIndex((x) => x[0] === key) + 1);
+    mainEl.classList.add('zap');
+    clearTimeout(switchTab.timer);
+    switchTab.timer = setTimeout(() => mainEl.classList.remove('zap'), 450);
+  }
   let mainEl, titleSub, saveBtn, navEl;
 
   function updateTopbar() {
@@ -904,10 +888,11 @@
         })()));
       return;
     }
-    TABS.forEach(([key, label, fn]) => navEl.append(h('button', { class: key === tab ? 'on' : '', onclick: () => { tab = key; render(); mainEl.scrollTop = 0; }, html: ICONS[key] + '<span>' + t(label) + '</span>' })));
+    TABS.forEach(([key, label, fn]) => navEl.append(h('button', { class: key === tab ? 'on' : '', 'data-tab': key, onclick: () => switchTab(key), html: ICONS[key] + '<span>' + t(label) + '</span>' })));
     const current = TABS.find((x) => x[0] === tab);
     mainEl.append(current[2]());
     mainEl.scrollTop = scroll;
+    modals.slice().forEach((m) => m.refresh && m.refresh());
   }
 
   function showAbout() {
@@ -1069,13 +1054,13 @@
     const itemSec = {};
     CAT.sections.forEach((sec, i) => sec.items.forEach((it) => { itemSec[it.id] = i; }));
     const holders = [];
-    S.mcSlots.forEach((p, i) => { if (p.id) holders.push({ p, loc: t('sa_in_slot', { n: i + 1 }), go: () => { tab = 'stats'; memberIdx = 0; slotIdx = i; } }); });
-    for (let i = 1; i < S.memberPersona.length; i++) { const p = S.memberPersona[i]; if (p && p.id) holders.push({ p, loc: memberName(i), go: () => { tab = 'stats'; memberIdx = i; slotIdx = 0; } }); }
-    S.compendium.forEach((p) => holders.push({ p, loc: t('sa_in_comp'), go: () => { tab = 'comp'; compFilter = personaName(p.id); } }));
+    S.mcSlots.forEach((p, i) => { if (p.id) holders.push({ p, loc: t('sa_in_slot', { n: i + 1 }), go: () => { PAGES.showView('slots'); switchTab('persona'); PAGES.openPersona('slot', i); } }); });
+    for (let i = 1; i < S.memberPersona.length; i++) { const p = S.memberPersona[i]; if (p && p.id) holders.push({ p, loc: memberName(i), go: () => { switchTab('team'); PAGES.openPersona('member', i); } }); }
+    S.compendium.forEach((p) => holders.push({ p, loc: t('sa_in_comp'), go: () => { PAGES.showView('comp'); switchTab('persona'); PAGES.openPersona('comp', p.id); } }));
     const input = h('input', { type: 'text', placeholder: t('search_all_ph'), autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
     const out = h('div');
     let handle;
-    const go = (fn) => { handle.close(); fn(); render(); mainEl.scrollTop = 0; };
+    const go = (fn) => { handle.close(); fn(); };
     const section = (title, rows) => rows.length ? [h('p', { class: 'hint', style: 'margin:12px 0 4px;color:var(--accent)' }, title), rows] : [];
     const row2 = (name, sub, fn) => h('button', { class: 'opt', onclick: fn }, h('span', null, name), h('small', null, sub));
     const run = () => {
@@ -1092,15 +1077,20 @@
         items.push(row2(n, owned ? t('sa_owned', { n: owned }) : t('sa_not_owned'), async () => {
           if (!owned && !(await confirmDialog(t('sa_add_item_q', { name: n }), t('add')))) return;
           if (!owned) { S.inventory[id] = 1; markDirty(); }
-          handle.close(); tab = 'inv'; invSection = itemSec[id] != null ? itemSec[id] : 0; invFilter = n; render(); mainEl.scrollTop = 0;
+          handle.close(); invSection = itemSec[id] != null ? itemSec[id] : 0; invFilter = n; switchTab('items');
         }));
       }
       const pers = holders.filter((x) => hit(personaName(x.p.id))).slice(0, LIM).map((x) => row2(personaName(x.p.id) + ' Lv ' + x.p.level, x.loc, () => go(x.go)));
       const skills = [];
       holders.forEach((x) => x.p.skills.forEach((sid) => { if (sid && skills.length < LIM && DB.allSkills[sid] != null && hit(DB.allSkills[sid])) skills.push(row2(DB.allSkills[sid], personaName(x.p.id) + ' · ' + x.loc, () => go(x.go))); }));
       const links = CAT.socialLinkIDs.filter((x) => x.id !== 0 && hit(x.name + ' ' + x.arcana)).slice(0, LIM)
-        .map((x) => row2(x.name, x.arcana + ' · ' + (S.socialLinks.some((l) => l.id === x.id) ? t('sa_in_save') : t('sa_not_in_save')), () => go(() => { tab = 'social'; })));
-      const all = [].concat(section(t('sa_items'), items), section(t('sa_personas'), pers), section(t('sa_skills'), skills), section(t('sa_links'), links));
+        .map((x) => row2(x.name, x.arcana + ' · ' + (S.socialLinks.some((l) => l.id === x.id) ? t('sa_in_save') : t('sa_not_in_save')), () => go(() => switchTab('world'))));
+      const tools = Object.values(toolList()).filter((x) => hit(t(x[0]))).slice(0, LIM).map(([label, open]) => row2(t(label), '›', () => go(open)));
+      const dex = Object.keys(window.P4G_PERSONA_DATA.personas).map(Number).filter((id) => !window.P4G_PERSONA_DATA.personas[id].a && hit(personaName(id))).slice(0, LIM)
+        .map((id) => row2(personaName(id), window.P4G_PERSONA_DATA.personas[id].r, () => SCREENS.showDexEntry(id)));
+      const known = CAT.skills.filter((x) => x.id && SKILL_INFO[x.id] && hit(x.name)).slice(0, LIM).map((x) => row2(x.name, skillElem(SKILL_INFO[x.id]), () => showSkillInfo(x.id)));
+      const all = [].concat(section(t('sa_tools'), tools), section(t('sa_personas'), pers), section(t('sa_all_personas'), dex), section(t('sa_skills'), skills),
+        section(t('sa_all_skills'), known), section(t('sa_items'), items), section(t('sa_links'), links));
       if (!all.length) out.append(h('p', { class: 'empty' }, t('no_results_for', { q: input.value.trim() })));
       else out.append(...all.flat(Infinity));
     };
@@ -1456,7 +1446,8 @@
       if (slot && !P4G.isBinslot(slot.bytes)) throw new Error(t('not_binslot_named', { name: slot.name }));
       S = parsed; orig = bytes; fileName = name; dirty = false;
       slotBytes = slot ? slot.bytes : null; slotName = slot ? slot.name : '';
-      memberIdx = 0; slotIdx = 0; invFilter = ''; compFilter = ''; tab = 'home';
+      modals.slice().forEach((m) => m.refresh && m.close()); // pages of the previous file
+      slotIdx = 0; invFilter = ''; compFilter = ''; tab = 'home';
       resetHistory(); clearDraft(); sandboxBase = null; recordTimeline();
       build();
       if (!silent) {
@@ -1640,31 +1631,34 @@
     /** Records an edit made by a screen and redraws the tab behind it. */
     changed: () => { markDirty(); commitSnap(); render(); },
   });
+  /** Every tool by key: [title key, open]. */
+  const toolList = () => {
+    const all = {
+      planner: ['pl_title', () => SCREENS.showPlanner()], fusion: ['fu_title', () => showFusion()], ready: ['rd_title', () => GUIDES.showReady()],
+      dex: ['dx_title', () => SCREENS.showDex()], duel: ['du_title', () => GUIDES.showDuel()], locks: ['lk_title', () => GUIDES.showLocks()],
+      schedule: ['sl_title', () => GUIDES.showSchedule()], advisor: ['ad_title', () => GUIDES.showAdvisor()], shadows: ['sh_title', () => SCREENS.showShadows()],
+      team: ['el_team', showTeam], cards: ['sc_title', () => GUIDES.showCards()], card: ['cd_title', () => SCREENS.showCard()],
+      gallery: hasFolderAccess() ? ['gl_title', openSaveFolder] : null,
+      doctor: ['doctor', showDoctor], goals: ['goals', showGoals], more: ['tools', showTools],
+    };
+    Object.keys(all).forEach((k) => { if (!all[k]) delete all[k]; });
+    return all;
+  };
+  const PAGES = window.P4GPages({
+    h, t, openSheet, DB, CAT, PK, personaName, protagName, memberName, card, render, markDirty,
+    ELEM_NAMES: P4GPersona.ELEMENTS.map((e) => SKILL_ELEMS[e]), state: () => S, locale: () => (lang === 'id' ? 'id-ID' : 'en-US'),
+    tools: toolList, pickSlot: (i) => { slotIdx = i; },
+    personaEditor, protagonistCard, equipmentCard, socialStatsCard, partyCard, nameCard, dateCard,
+    compendium: compendiumTab, inventory: inventoryTab, socialLinks: socialTab,
+  });
   const HOME = window.P4GHome({
-    h, t, card, pips, DB, CAT, PK, personaName, protagName, metrics, dateAndName,
+    h, t, card, pips, DB, CAT, PK, personaName, protagName, metrics,
     ELEM_NAMES: P4GPersona.ELEMENTS.map((e) => SKILL_ELEMS[e]),
     state: () => S, slot: () => slotIdx, team: teamOf, locale: () => (lang === 'id' ? 'id-ID' : 'en-US'),
-    /** Switches tab; for the Stats tab also picks the party member and protagonist slot. */
-    go: (to, member, slot) => {
-      tab = to;
-      if (member != null) { memberIdx = member; slotIdx = slot; }
-      render(); mainEl.scrollTop = 0;
-    },
-    toolGroups: () => [
-      ['hm_group_persona', [
-        ['planner', 'pl_title', () => SCREENS.showPlanner()], ['fusion', 'fu_title', () => showFusion()], ['ready', 'rd_title', () => GUIDES.showReady()],
-        ['dex', 'dx_title', () => SCREENS.showDex()], ['duel', 'du_title', () => GUIDES.showDuel()], ['locks', 'lk_title', () => GUIDES.showLocks()],
-      ]],
-      ['hm_group_team', [
-        ['schedule', 'sl_title', () => GUIDES.showSchedule()], ['advisor', 'ad_title', () => GUIDES.showAdvisor()], ['shadows', 'sh_title', () => SCREENS.showShadows()],
-        ['team', 'el_team', showTeam],
-      ]],
-      ['hm_group_save', [
-        ['cards', 'sc_title', () => GUIDES.showCards()], ['card', 'cd_title', () => SCREENS.showCard()],
-        hasFolderAccess() ? ['gallery', 'gl_title', openSaveFolder] : null,
-        ['doctor', 'doctor', showDoctor], ['goals', 'goals', showGoals], ['more', 'tools', showTools],
-      ].filter(Boolean)],
-    ],
+    toolGrid: PAGES.toolGrid, icon: PAGES.icon, search: showSearch,
+    /** Opens where a progress meter counts. */
+    go: (to) => { if (to === 'comp' || to === 'slots') { PAGES.showView(to); switchTab('persona'); } else switchTab(to); },
+    openMember: (member, slot) => PAGES.openPersona(member ? 'member' : 'slot', member || slot),
     openDoctor: showDoctor,
   });
 

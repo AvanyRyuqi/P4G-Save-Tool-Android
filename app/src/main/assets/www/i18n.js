@@ -1,7 +1,7 @@
 /* UI strings. Game data (items, skills, personas, stat names) stays in English in both languages. */
 window.P4G_I18N = {
   id: {
-    hm_group_persona: 'Susun Persona', hm_group_team: 'Tim dan dungeon', hm_group_save: 'Koleksi dan save',
+    hm_group_save: 'Save ini',
     rd_title: 'Bisa difusi sekarang', rd_intro: 'Persona yang belum kamu punya tetapi bisa dibuat dari isi slot (●) dan Compendium (◆).', rd_triple: 'Cek juga fusion 3 Persona (lebih lama)', rd_usable: 'Hanya yang levelnya cukup dan tidak terkunci',
     rd_count: '{n} Persona baru bisa dibuat', rd_checking: 'Memeriksa resep 3 Persona: {n} dari {total}', rd_too_high: 'Levelnya di atas protagonis (Lv {lv})', rd_need: 'Perlu minimal dua Persona di slot atau Compendium.', rd_none: 'Belum ada Persona baru yang bisa dibuat dari koleksimu.',
     lk_title: 'Gembok Persona', lk_intro: '{n} dari {total} Persona bersyarat sudah terbuka menurut Social Link di save.', lk_progress: '{arcana}: Rank {have} dari {need}',
@@ -11,6 +11,7 @@ window.P4G_I18N = {
     ad_use: 'Pakai tim ini', ad_use_q: 'Ganti anggota party di save menjadi {names}? Pilih hanya anggota yang sudah bergabung di cerita.', ad_used: 'Party diganti: {names}', ad_none: 'Perlu minimal satu Persona di slot protagonis.',
     ad_note: 'Hanya skill Persona yang dihitung, tanpa serangan biasa dan barang. Persona protagonis tidak diubah di save.',
     du_title: 'Duel Persona', du_intro: 'Bandingkan 2 atau 3 Persona dari save atau dari data dasar.', du_base: 'Data dasar', du_pick: 'Pilih Persona', du_add: '+ Tambah petarung', du_need: 'Pilih minimal dua Persona.', du_total: 'Total', du_elements: 'Elemen', du_skills: 'Skill', du_shared: 'Garis putus-putus berarti dimiliki semuanya.',
+    tab_team: 'Tim', tab_persona: 'Persona', tab_world: 'Dunia', back: 'Kembali', pc_empty: 'Kosong', pc_unknown: 'Tak dikenal', pc_prev: 'Sebelumnya: {name}', pc_next: 'Berikutnya: {name}', ps_slots: 'Slot saya', tm_members: 'Persona anggota party', tm_active: 'Di tim', tm_edit_hero: 'level, equipment, social stats, nama', sa_tools: 'Alat', sa_all_personas: 'Semua Persona', sa_all_skills: 'Semua skill',
     sl_title: 'Jadwal Social Link', sl_intro: 'Pilih hari dan waktu di game. Waktu diisi dari save; hari belum bisa dibaca dari save, jadi pilih sendiri.',
     sl_days: 'Sen,Sel,Rab,Kam,Jum,Sab,Min', sl_every_day: 'tiap hari', sl_day: 'Siang', sl_night: 'Malam',
     sl_group_now: 'Bisa ditemui', sl_group_fresh: 'Jadwalnya cocok, belum dimulai', sl_group_rain: 'Kalau hujan (menurut sumber)', sl_group_other: 'Hari atau waktu lain', sl_group_story: 'Naik sendiri lewat cerita', sl_group_done: 'Sudah rank maksimal', sl_group_closed: 'Tertutup',
@@ -162,7 +163,7 @@ window.P4G_I18N = {
     search_ph: 'Cari nama atau ID…', clear_search: 'Hapus pencarian', n_results: '{n} hasil', n_options: '{n} pilihan',
     show_more: 'Tampilkan lebih banyak ({n})', no_results_for: 'Tidak ada hasil untuk "{q}"',
     // tabs
-    tab_stats: 'Stats', tab_inv: 'Inventory', tab_social: 'Social', tab_comp: 'Compendium',
+    tab_inv: 'Barang', tab_social: 'Social Link', tab_comp: 'Compendium',
     // stats
     protagonist: 'Protagonist', yen: 'Yen', total_xp: 'Total XP', from_level: 'Dari level', persona: 'Persona',
     slot_n: 'Slot {n}', skill_n: 'Skill {n}', equipment: 'Equipment', rise_no_equip: 'Rise tidak memiliki slot equipment di save file.',
@@ -446,7 +447,7 @@ window.P4G_I18N = {
     tools: 'Alat lanjutan',
   },
   en: {
-    hm_group_persona: 'Build Personas', hm_group_team: 'Team and dungeons', hm_group_save: 'Collection and save',
+    hm_group_save: 'This save',
     rd_title: 'Fuse right now', rd_intro: 'Personas you do not have that can be made from your slots (●) and Compendium (◆).', rd_triple: 'Also check three-Persona fusion (slower)', rd_usable: 'Only those within your level and not locked',
     rd_count: 'New Personas you can make: {n}', rd_checking: 'Checking three-Persona recipes: {n} of {total}', rd_too_high: 'Above the protagonist level (Lv {lv})', rd_need: 'You need at least two Personas in slots or the Compendium.', rd_none: 'Your collection cannot make a new Persona yet.',
     lk_title: 'Persona locks', lk_intro: '{n} of {total} locked Personas are open according to the Social Links in the save.', lk_progress: '{arcana}: Rank {have} of {need}',
@@ -456,6 +457,7 @@ window.P4G_I18N = {
     ad_use: 'Use this party', ad_use_q: 'Change the party in the save to {names}? Only pick members who have joined in the story.', ad_used: 'Party changed: {names}', ad_none: 'You need at least one Persona in a protagonist slot.',
     ad_note: 'Only Persona skills are counted, not normal attacks or items. The protagonist Persona is not changed in the save.',
     du_title: 'Persona duel', du_intro: 'Compare 2 or 3 Personas from the save or from the base data.', du_base: 'Base data', du_pick: 'Pick a Persona', du_add: '+ Add a fighter', du_need: 'Pick at least two Personas.', du_total: 'Total', du_elements: 'Elements', du_skills: 'Skills', du_shared: 'A dashed border means all of them have it.',
+    tab_team: 'Team', tab_persona: 'Persona', tab_world: 'World', back: 'Back', pc_empty: 'Empty', pc_unknown: 'Unknown', pc_prev: 'Previous: {name}', pc_next: 'Next: {name}', ps_slots: 'My slots', tm_members: 'Party Personas', tm_active: 'In team', tm_edit_hero: 'level, equipment, social stats, name', sa_tools: 'Tools', sa_all_personas: 'All Personas', sa_all_skills: 'All skills',
     sl_title: 'Social Link schedule', sl_intro: 'Pick the in-game day and time. The time comes from the save; the weekday cannot be read from it yet, so pick it yourself.',
     sl_days: 'Mon,Tue,Wed,Thu,Fri,Sat,Sun', sl_every_day: 'every day', sl_day: 'Daytime', sl_night: 'Night',
     sl_group_now: 'Can be met', sl_group_fresh: 'On schedule, not started', sl_group_rain: 'If it rains (per the source)', sl_group_other: 'Another day or time', sl_group_story: 'Ranks up with the story', sl_group_done: 'At max rank', sl_group_closed: 'Closed',
@@ -604,7 +606,7 @@ window.P4G_I18N = {
     no_results: 'No results', skill: 'Skill', level: 'Level',
     search_ph: 'Search by name or ID…', clear_search: 'Clear search', n_results: '{n} results', n_options: '{n} options',
     show_more: 'Show more ({n})', no_results_for: 'No results for "{q}"',
-    tab_stats: 'Stats', tab_inv: 'Inventory', tab_social: 'Social', tab_comp: 'Compendium',
+    tab_inv: 'Items', tab_social: 'Social Link', tab_comp: 'Compendium',
     protagonist: 'Protagonist', yen: 'Yen', total_xp: 'Total XP', from_level: 'From level', persona: 'Persona',
     slot_n: 'Slot {n}', skill_n: 'Skill {n}', equipment: 'Equipment', rise_no_equip: 'Rise has no equipment slot in the save file.',
     weapon: 'Weapon', armor: 'Armor', accessory: 'Accessory', costume: 'Costume', social_stats: 'Social Stats', points: '{n} pts',

@@ -103,6 +103,17 @@ dihitung (tanpa serangan biasa, barang, dan angka stat), fusion tiga Persona tid
 dihitung, dan skill warisan dipilih satu per satu yang paling menolong, jadi belum tentu kombinasi terbaik. Save hanya
 berubah lewat **Pakai tim ini**.
 
+## Mesin Waktu
+
+Di **Beranda**. Cadangan otomatis file yang sedang dibuka tampil sebagai garis waktu (Android), atau pilih file save
+lain (juga bisa di browser). Tiap salinan menunjukkan bagian yang berbeda: Yen, level, social stat, Social Link, Persona
+protagonis, Persona anggota, Compendium, party, equipment, barang, hari, dan nama. Centang bagian yang mau diambil;
+bagian lain tetap. Pengambilan jadi satu langkah **Urungkan**, dan file baru berubah setelah disimpan. Perubahan yang
+belum disimpan juga bisa dikembalikan per bagian lewat salinan **Saat file dibuka**.
+
+**Perbaikan:** dulu di Android, memilih file untuk **Bandingkan dengan save lain** (atau banding hex) menjadikan file
+itu tujuan **Simpan**. Sekarang file pembanding hanya dibaca.
+
 ## Data Persona, elemen, dan fusion
 
 * **Persona baru langsung lengkap**: memilih Persona di slot kosong mengisi level dasar, XP, stat, dan skill bawaan.
@@ -197,6 +208,7 @@ app/src/main/
     p4g-schedule.js, slink-data.js <- Jadwal Social Link (data: CC BY-SA 3.0)
     p4g-room.js   <- logika Ruang Fusion dan Pohon Fusion
     p4g-brain.js  <- logika Otak Tim
+    p4g-time.js, time.js <- Mesin Waktu
     app.js, home.js, pages.js, screens.js, guides.js, room.js, style.css, theme.css, index.html  <- UI mobile
     i18n.js       <- teks UI Indonesia & English (tambah bahasa baru di sini)
   java/app/p4gsavetool/MainActivity.kt  <- WebView + file picker (SAF) + backup

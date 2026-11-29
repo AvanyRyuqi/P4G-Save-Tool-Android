@@ -148,7 +148,7 @@ test('i18n: both languages have identical keys/placeholders and app.js only uses
   assert.deepStrictEqual(Object.keys(id).sort(), Object.keys(en).sort());
   const ph = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
   for (const k of Object.keys(id)) assert.strictEqual(ph(id[k]), ph(en[k]), 'placeholders differ: ' + k);
-  const ui = ['app.js', 'screens.js', 'guides.js', 'home.js', 'pages.js', 'room.js'].map((f) => fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www', f), 'utf8')).join('\n');
+  const ui = ['app.js', 'screens.js', 'guides.js', 'home.js', 'pages.js', 'room.js', 'time.js'].map((f) => fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www', f), 'utf8')).join('\n');
   const used = new Set([...ui.matchAll(/\bt\('([a-z_0-9]+)'[,)]/g)].map((m) => m[1]));
   ['tab_home', 'tab_team', 'tab_persona', 'tab_inv', 'tab_world', 'tab_comp'].forEach((k) => used.add(k)); // used via TABS
   for (const k of used) assert.ok(k in en, 'missing i18n key: ' + k);
@@ -926,4 +926,51 @@ test('team brain leaves the save alone and respects the chosen members', () => {
   assert.ok(plans.every((r) => r.members.join() === '2'));
   assert.strictEqual(JSON.stringify(save), before);
   assert.deepStrictEqual(BRAIN.plan(save, [], {}), { plans: [], tried: 0 });
+});
+
+// ---------------------------------------------------------------- Time Machine
+const P4GTime = require('../app/src/main/assets/www/p4g-time.js');
+
+test('time machine parts cover every field of a save, once', () => {
+  const s = P4G.parse(fakeSave());
+  const fields = Object.values(P4GTime.PARTS).flat();
+  assert.deepStrictEqual(fields.slice().sort(), Object.keys(s).sort());
+  const win = {}; new Function('window', fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www/i18n.js'), 'utf8'))(win);
+  P4GTime.KEYS.forEach((k) => assert.ok(('wk_part_' + k) in win.P4G_I18N.en, k));
+});
+
+function olderCopy() {
+  const now = P4G.parse(fakeSave()), past = P4G.parse(fakeSave());
+  past.yen = 1234; past.mcLevel = 7; past.socialStats[0] += 3; past.day = 9; past.party = [2, 3, 4];
+  past.inventory[5] = 12; past.inventory[1792] = 77; past.equip.armor[0] = 3; past.firstname = 'Souji';
+  past.mcSlots[0] = P4G.newPersona(5); past.memberPersona[1] = P4G.newPersona(6);
+  past.compendium = [P4G.newPersona(9), P4G.newPersona(11)];
+  past.socialLinks = [{ id: 1, level: 4, progress: 2, flag: 0 }];
+  now.compendium = [P4G.newPersona(9), P4G.newPersona(10)]; now.compendium[0].level = 50;
+  return { now, past };
+}
+
+test('time machine takes only the chosen parts', () => {
+  const { now, past } = olderCopy();
+  assert.deepStrictEqual(P4GTime.changed(now, now), []);
+  const all = P4GTime.changed(now, past);
+  assert.deepStrictEqual(all, P4GTime.KEYS);
+  const before = JSON.stringify(past);
+  const got = P4GTime.apply(JSON.parse(JSON.stringify(now)), past, ['money', 'comp']);
+  assert.strictEqual(got.yen, 1234);
+  assert.deepStrictEqual(got.compendium, past.compendium);
+  assert.deepStrictEqual(P4GTime.changed(got, past), all.filter((k) => k !== 'money' && k !== 'comp'));
+  got.compendium[0].level = 99;
+  assert.strictEqual(JSON.stringify(past), before, 'the older copy is not shared');
+  assert.deepStrictEqual(P4GTime.compendium(now, past), { added: [11], removed: [10], changed: [9] });
+});
+
+test('time machine result survives saving, and leaves the special counter', () => {
+  const { now, past } = olderCopy();
+  const orig = fakeSave(), special = now.inventory[1792];
+  P4GTime.apply(now, past, P4GTime.KEYS);
+  assert.strictEqual(now.inventory[1792], special);
+  assert.deepStrictEqual(P4GTime.changed(now, past), []);
+  const back = P4G.parse(P4G.serialize(now, orig));
+  assert.deepStrictEqual(P4GTime.changed(back, past), []);
 });

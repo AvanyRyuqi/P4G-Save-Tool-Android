@@ -84,6 +84,11 @@ class MainActivity : AppCompatActivity() {
         if (uris.isNotEmpty()) handleOpened(uris)
     }
 
+    /** A file picked only to be read (compare, time machine): the opened save and its Save target stay as they are. */
+    private val otherLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) handleOther(uris)
+    }
+
     private val storagePermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -198,6 +203,12 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun openFile() {
             runOnUiThread { openLauncher.launch(arrayOf("*/*")) }
+        }
+
+        /** Picks files to look at without opening them; they arrive via window.__onOtherOpened. */
+        @JavascriptInterface
+        fun openOther() {
+            runOnUiThread { otherLauncher.launch(arrayOf("*/*")) }
         }
 
         /** Lists the save slots (data0001.bin ...) found under [path]; the result arrives via window.__onScanResult. */
@@ -559,6 +570,24 @@ class MainActivity : AppCompatActivity() {
             if (slot == null) slotName = ""
             backedUp = false
             callJs("window.__onFilesOpened($files)")
+        } catch (e: Exception) {
+            reportError("open_fail", e.message)
+        }
+    }
+
+    private fun handleOther(uris: List<Uri>) {
+        try {
+            val files = JSONArray()
+            for (uri in uris) {
+                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("cannot read file")
+                files.put(
+                    JSONObject()
+                        .put("name", displayName(uri) ?: "save.bin")
+                        .put("b64", Base64.encodeToString(bytes, Base64.NO_WRAP))
+                )
+            }
+            callJs("window.__onOtherOpened($files)")
         } catch (e: Exception) {
             reportError("open_fail", e.message)
         }

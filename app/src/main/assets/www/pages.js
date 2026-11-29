@@ -30,6 +30,7 @@ window.P4GPages = function (ui) {
     gallery: '<path d="M3 6h6l2 3h10v11H3z"/>',
     room: '<rect x="2.500" y="6" width="8" height="12" rx="1.500"/><rect x="13.500" y="6" width="8" height="12" rx="1.500"/><path d="M12 3v18"/>',
     brain: '<path d="M9 18h6M10 21h4M8.500 15a6.500 6.500 0 117 0c-.8.700-1 1.400-1 3h-5c0-1.600-.2-2.300-1-3z"/>',
+    time: '<path d="M4 12a8 8 0 108-8 8 8 0 00-6.200 3M5 3v4.500h4.500M12 8v4.500l3 2"/>',
     search: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>',
   };
   const icon = (name) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || ICONS.more) + '</svg>';

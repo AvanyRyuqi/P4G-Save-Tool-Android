@@ -409,3 +409,14 @@ main.zap::before { content: attr(data-channel); position: fixed; right: 16px; to
 .brain-plan .covered b { font-size: calc(28px * var(--fz, 1)); font-variant-numeric: tabular-nums; }
 .brain-plan .pcard { margin: 10px 0; }
 .brain-plan .lineup { font-weight: 700; }
+
+/* Time Machine: copies on a rail, newest first */
+.timeline { list-style: none; margin: 10px 0 0; padding: 0 0 0 22px; border-left: 3px solid var(--line); }
+.timeline li { position: relative; margin-bottom: 10px; }
+.timeline li::before { content: ''; position: absolute; left: -30px; top: 18px; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+.moment { width: 100%; text-align: left; font: inherit; color: var(--text); }
+.moment small, .timepart .changes { overflow-wrap: anywhere; }
+.moment .differs { color: var(--accent); }
+:root[data-theme=light] .moment .differs { color: inherit; font-weight: 700; }
+.timepart .check { margin-top: 0; }
+.timepart details.fold { margin-top: 0; }

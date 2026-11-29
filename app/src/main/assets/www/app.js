@@ -83,7 +83,7 @@
   }
   const sigOf = (o) => JSON.stringify(o);
   let hist = [], histSig = [], hi = -1, snapTimer = null, savedSig = null, base = null;
-  let compareMode = false;      // false | 'diff' | 'hex'
+  let compareMode = false;      // false | 'diff' | 'hex' | 'time': what the next picked file is for
   let sandboxBase = null;       // non-null while the what-if sandbox is active
   // ---- draft autosave: unsaved edits survive the app being closed / killed
   const DRAFT_KEY = 'p4g-draft';
@@ -1001,23 +1001,27 @@
   }
 
   const stampRe = /-(\d{8}-\d{6})(\.keep)?\.bak$/;
-  function showBackups() {
-    if (!S) { toast(t('backups_need_file')); return; }
+  /** The backup copies of the open save, newest first: {name, size, stamp, locked, when, partner}. */
+  function backupsOfFile() {
     let arr = [];
     try { arr = JSON.parse(bridge.listBackups() || '[]'); } catch (e) { arr = []; }
     const stampOf = (n) => { const m = stampRe.exec(n); return m ? { stamp: m[1], locked: !!m[2] } : null; };
-    const mine = arr.filter((b) => b.name.startsWith(fileName + '-') && stampOf(b.name)).map((b) => {
+    const when = (st) => st.slice(0, 4) + '-' + st.slice(4, 6) + '-' + st.slice(6, 8) + ' ' + st.slice(9, 11) + ':' + st.slice(11, 13) + ':' + st.slice(13, 15);
+    return arr.filter((b) => b.name.startsWith(fileName + '-') && stampOf(b.name)).map((b) => {
       const st = stampOf(b.name);
       const partner = slotName ? arr.find((x) => x.name.startsWith(slotName + '-') && stampOf(x.name) && stampOf(x.name).stamp === st.stamp) : null;
-      return Object.assign({}, b, st, { partner: partner ? partner.name : null });
+      return Object.assign({}, b, st, { when: when(st.stamp), partner: partner ? partner.name : null });
     });
-    const fmt = (st) => st.slice(0, 4) + '-' + st.slice(4, 6) + '-' + st.slice(6, 8) + ' ' + st.slice(9, 11) + ':' + st.slice(11, 13) + ':' + st.slice(13, 15);
+  }
+  function showBackups() {
+    if (!S) { toast(t('backups_need_file')); return; }
+    const mine = backupsOfFile();
     let handle;
     const reopen = () => { handle.close(); showBackups(); };
     const list = h('div', { class: 'list' });
     mine.forEach((b) => list.append(h('div', { class: 'item' },
       h('div', { class: 'name tap', style: 'cursor:pointer', onclick: () => { handle.close(); restoreBackup(b); } },
-        h('b', null, fmt(b.stamp)), h('small', null, Math.round(b.size / 1024) + ' KB' + (b.locked ? ' · ' + t('bk_locked') : ''))),
+        h('b', null, b.when), h('small', null, Math.round(b.size / 1024) + ' KB' + (b.locked ? ' · ' + t('bk_locked') : ''))),
       h('button', { class: 'btn small', onclick: () => {
         const names = [b.name].concat(b.partner ? [b.partner] : []);
         names.forEach((n) => bridge.toggleBackupLock(n));
@@ -1462,19 +1466,25 @@
   }
   /** files: [{name, bytes}] - one .bin plus an optional .binslot, in any order. */
   function loadFiles(files) {
-    if (compareMode) {
-      const mode = compareMode; compareMode = false;
-      const only = files.find((f) => !/\.binslot$/i.test(f.name));
-      if (!only) { toast(t('compare_pick_bin'), true); return; }
-      if (mode === 'hex') { showHexDiff(only.name, only.bytes); return; }
-      try { showCompare(only.name, P4G.parse(only.bytes)); } catch (e) { toast(e.code ? t('err_' + e.code, e.args) : (e.message || String(e)), true); }
-      return;
-    }
     const slot = files.find((f) => /\.binslot$/i.test(f.name));
     const bin = files.find((f) => f !== slot);
     if (!bin) { toast(t('pick_bin'), true); return; }
     loadBytes(bin.name, bin.bytes, slot);
   }
+  /** files picked to be read only, while compareMode says what for. The open save is not touched. */
+  function lookAtFiles(files) {
+    const mode = compareMode; compareMode = false;
+    if (!mode || !S) return;
+    const only = files.find((f) => !/\.binslot$/i.test(f.name));
+    if (!only) { toast(t('compare_pick_bin'), true); return; }
+    if (mode === 'hex') { showHexDiff(only.name, only.bytes); return; }
+    try {
+      const other = P4G.parse(only.bytes);
+      if (mode === 'time') TIME.showMoment({ name: only.name, save: other });
+      else showCompare(only.name, other);
+    } catch (e) { toast(e.code ? t('err_' + e.code, e.args) : (e.message || String(e)), true); }
+  }
+
   // ------------------------------------------------------ save folder (Android)
   const DEFAULT_DIR = '/storage/emulated/0/persona 4 golden/user/save';
   const hasFolderAccess = () => !!(bridge && bridge.scanSaves);
@@ -1544,14 +1554,16 @@
     compareMode = false;
     pickFiles();
   }
+  /** Picks the save to open, or, while compareMode is set, a file to read next to it. */
   function pickFiles() {
-    if (bridge) bridge.openFile();
+    const looking = !!compareMode;
+    if (bridge) { if (looking) bridge.openOther(); else bridge.openFile(); }
     else {
       const inp = h('input', { type: 'file', multiple: true });
       inp.addEventListener('change', async () => {
         const files = [];
         for (const f of inp.files) files.push({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
-        if (files.length) loadFiles(files);
+        if (files.length) (looking ? lookAtFiles : loadFiles)(files);
       });
       inp.click();
     }
@@ -1605,7 +1617,9 @@
   let pendingBytes = null, pendingSlot = null;
 
   // callbacks invoked by the Android host
-  window.__onFilesOpened = (arr) => loadFiles(arr.map((f) => ({ name: f.name, bytes: fromB64(f.b64) })));
+  const fromHost = (arr) => arr.map((f) => ({ name: f.name, bytes: fromB64(f.b64) }));
+  window.__onFilesOpened = (arr) => { compareMode = false; loadFiles(fromHost(arr)); };
+  window.__onOtherOpened = (arr) => lookAtFiles(fromHost(arr));
   window.__onSaved = (name) => { if (pendingBytes) { orig = pendingBytes; pendingBytes = null; } if (pendingSlot) { slotBytes = pendingSlot; pendingSlot = null; } if (name) fileName = name; commitSnap(); savedSig = sigOf(S); base = deepClone(S); dirty = false; updateTopbar(); clearDraft(); recordTimeline(); toast(t('saved', { name: fileName })); };
   window.__onError = (code, detail) => { pendingBytes = null; pendingSlot = null; toast(STR.en['err_' + code] ? t('err_' + code, { detail }) : code, true); };
   window.__back = () => {
@@ -1637,6 +1651,18 @@
     showPlanner: SCREENS.showPlanner, showDexEntry: SCREENS.showDexEntry,
     personaCard: (p, opts) => PAGES.personaCard(p, opts),
   });
+  const TIME = window.P4GTimeScreens({
+    h, t, openSheet, confirm: (message) => confirmDialog(message, t('ok')), toast, DB, personaName, diffLines,
+    locale: () => (lang === 'id' ? 'id-ID' : 'en-US'), state: () => S,
+    /** The save as it was opened or last saved. */
+    opened: () => base,
+    /** null where the app keeps no backups (a browser). */
+    backups: () => (bridge && bridge.listBackups ? backupsOfFile() : null),
+    readBackup: (name) => { try { const b64 = bridge.readBackup(name); return b64 ? P4G.parse(fromB64(b64)) : null; } catch (e) { return null; } },
+    pickOther: () => { commitSnap(); compareMode = 'time'; pickFiles(); },
+    /** Copies parts of an older save into the open one, as one step that undo takes back. */
+    take: (past, keys) => { commitSnap(); P4GTime.apply(S, past, keys); markDirty(); commitSnap(); render(); },
+  });
   /** Every tool by key: [title key, open]. */
   const toolList = () => {
     const all = {
@@ -1644,6 +1670,7 @@
       dex: ['dx_title', () => SCREENS.showDex()], duel: ['du_title', () => GUIDES.showDuel()], locks: ['lk_title', () => GUIDES.showLocks()],
       schedule: ['sl_title', () => GUIDES.showSchedule()], advisor: ['ad_title', () => GUIDES.showAdvisor()], brain: ['br_title', () => GUIDES.showBrain()], shadows: ['sh_title', () => SCREENS.showShadows()],
       team: ['el_team', showTeam], cards: ['sc_title', () => GUIDES.showCards()], card: ['cd_title', () => SCREENS.showCard()],
+      time: ['wk_title', () => TIME.showTime()],
       gallery: hasFolderAccess() ? ['gl_title', openSaveFolder] : null,
       doctor: ['doctor', showDoctor], goals: ['goals', showGoals], more: ['tools', showTools],
     };

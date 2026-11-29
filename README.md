@@ -3,15 +3,19 @@
 Port Android dari [P4G Save Tool](https://github.com/Fennec-kun/P4G-Save-Tool) (WPF/C#, oleh Jack P. Fenech / Fennec-kun, lisensi MIT).
 Edit file save **Persona 4 Golden** (`.bin`, hasil dump dari PS Vita) langsung dari ponsel.
 
-## Fitur (sama dengan versi desktop)
+## Fitur (setara versi desktop)
 
-| Tab | Isi |
+Menu bawah dibagi menurut tujuan. Tiap menu punya tombol alatnya sendiri, dan alat dibuka sebagai halaman penuh.
+
+| Menu | Isi |
 |---|---|
-| Stats | Yen, level & XP protagonist, 12 slot persona protagonist + persona tiap party member (level, XP, ST/MA/DE/AG/LU, 8 skill), equipment (weapon/armor/accessory/costume), social stats, party configuration |
-| Inventory | Semua kategori item (Weapons, Armor, Accessories, Consumables, Materials, Skill Cards, Books, Veggies, Minerals, Social Link, Shelf, Costumes, Bugs, Fish) dengan jumlah per item |
-| Social | Tambah/hapus social link, level, progress (maks. 23) |
-| Compendium | Tambah/hapus persona, edit level/stat/XP/skill |
-| Beranda | Ringkasan save, tombol semua alat, Day, Phase, Next Day, Next Phase, nama protagonist |
+| Beranda | Pencarian semua hal, ringkasan save, tim sekarang, alat untuk save ini, kemajuan, cek kesehatan |
+| Tim | Protagonist (level, XP, Yen, equipment, social stats, nama), susunan party, kartu Persona tiap anggota |
+| Persona | Kartu 12 slot protagonist dan Compendium (tambah/hapus, level, stat, XP, 8 skill), Ruang Fusion, alat fusion |
+| Barang | Semua kategori item (Weapons, Armor, Accessories, Consumables, Materials, Skill Cards, Books, Veggies, Minerals, Social Link, Shelf, Costumes, Bugs, Fish) dengan jumlah per item |
+| Dunia | Social link (tambah/hapus, level, progress maks. 23), Day, Phase, Next Day, Next Phase, jadwal, Shadow |
+
+Ketuk kartu Persona untuk membuka halamannya; geser kartu atau tekan ‹ › untuk pindah ke Persona berikutnya.
 
 Tambahan di versi Android: **pilihan bahasa Indonesia / English** (menu ⋮ ▸ Bahasa / Language, tersimpan di perangkat), pencarian di semua daftar pilihan, buka/simpan lewat file picker sistem, **cadangan otomatis** file asli sebelum ditimpa
 (`Android/data/app.p4gsavetool/files/backups/`), dan konfirmasi saat keluar bila ada perubahan belum disimpan.
@@ -32,10 +36,10 @@ Tampilan bawaan **TV Kuning**: desain sendiri bergaya siaran TV tengah malam, ta
 
 ## Beranda, Ensiklopedia, dan grafik stat
 
-* **Beranda** (tab pertama, terbuka setelah memuat save): nama, level, hari, Yen, lima social stat, kemajuan Compendium,
-  social link, dan slot Persona, hasil cek kesehatan save, tombol ke semua alat, tim sekarang beserta kelemahannya
-  (ketuk untuk membuka di Stats), serta tanggal dan nama protagonist (dulu di tab **Lainnya**).
-* **Ensiklopedia Persona** (Beranda atau **⋮ ▸ Alat lanjutan**): cari nama, saring per Arcana, skill yang dipelajari,
+* **Beranda** (terbuka setelah memuat save): nama, level, hari, Yen, lima social stat, kemajuan Compendium,
+  social link, dan slot Persona, hasil cek kesehatan save, serta tim sekarang beserta kelemahannya (ketuk untuk membuka
+  Persona-nya).
+* **Ensiklopedia Persona** (menu **Persona** atau **⋮ ▸ Alat lanjutan**): cari nama, saring per Arcana, skill yang dipelajari,
   elemen yang ditahan, atau hanya yang dimiliki. Tiap Persona menampilkan stat dasar, elemen, skill per level, jenis
   skill yang tidak bisa diwarisi, serta tombol ke resep fusion dan perakit skill. Hanya membaca save. Persona party
   tahap 2 dan 3 hanya punya data arcana dan elemen.
@@ -44,7 +48,7 @@ Tampilan bawaan **TV Kuning**: desain sendiri bergaya siaran TV tengah malam, ta
 
 ## Pemandu main
 
-Ada di **Beranda** dan **⋮ ▸ Alat lanjutan**. Semuanya hanya membaca save, kecuali tombol **Pakai tim ini**.
+Ada di menu **Tim**, **Persona**, **Barang**, dan **⋮ ▸ Alat lanjutan**. Semuanya hanya membaca save, kecuali tombol **Pakai tim ini**.
 
 * **Bisa difusi sekarang**: Persona yang belum dimiliki tetapi bisa dibuat dari slot dan Compendium, lengkap dengan
   bahannya. Fusion 3 Persona bisa dicek juga (lebih lama).
@@ -61,7 +65,7 @@ Ada di **Beranda** dan **⋮ ▸ Alat lanjutan**. Semuanya hanya membaca save, k
 
 ## Jadwal Social Link
 
-Di **Beranda** dan **⋮ ▸ Alat lanjutan**. Pilih hari dan siang/malam di game: daftar yang bisa ditemui, rank berikutnya,
+Di menu **Dunia** dan **⋮ ▸ Alat lanjutan**. Pilih hari dan siang/malam di game: daftar yang bisa ditemui, rank berikutnya,
 jawaban beserta poinnya, syarat Persona untuk Margaret, dan tanda kalau protagonist membawa Persona dengan Arcana yang
 sama. Hanya membaca save.
 
@@ -73,6 +77,16 @@ sama. Hanya membaca save.
   lewat [imcrazytwkr/persona-guide](https://github.com/imcrazytwkr/persona-guide). File `slink-data.js` berlisensi
   **CC BY-SA 3.0**, terpisah dari lisensi MIT: lihat [LICENSE-slink-data.md](LICENSE-slink-data.md). Dibuat ulang dengan
   `python3 -I tools/gen_slink_data.py <folder-clone>`.
+
+## Ruang Fusion dan Pohon Fusion
+
+* **Ruang Fusion** (menu **Persona**): taruh dua kartu di meja, hasilnya terbuka sebagai kartu baru beserta skill
+  bawaan, skill yang bisa diwarisi, dan jumlah slot warisan. Dengan satu kartu saja, aplikasi mendaftar pasangan dari
+  slot dan Compendium. Persona yang belum dimiliki juga bisa dicoba. Hanya pratinjau: save tidak diubah. Fusion tiga
+  Persona tetap di resep fusion. Aturan warisan sama dengan perakit Persona (jumlah slot belum diperiksa di Golden).
+* **Pohon Fusion** (tombol di bawah rute **perakit Persona**): rute digambar sebagai pohon, tujuan di atas. Geser,
+  cubit atau tombol untuk memperbesar, dan ketuk kotak untuk mencentang langkah beserta bahannya. Centang disimpan di
+  perangkat untuk 12 rute yang terakhir diubah.
 
 ## Data Persona, elemen, dan fusion
 
@@ -166,7 +180,8 @@ app/src/main/
     p4g-dex.js    <- logika Ensiklopedia Persona dan grafik stat
     p4g-guide.js  <- logika Bisa difusi, Gembok, Saran tim, Skill Card
     p4g-schedule.js, slink-data.js <- Jadwal Social Link (data: CC BY-SA 3.0)
-    app.js, home.js, screens.js, guides.js, style.css, theme.css, index.html  <- UI mobile
+    p4g-room.js   <- logika Ruang Fusion dan Pohon Fusion
+    app.js, home.js, pages.js, screens.js, guides.js, room.js, style.css, theme.css, index.html  <- UI mobile
     i18n.js       <- teks UI Indonesia & English (tambah bahasa baru di sini)
   java/app/p4gsavetool/MainActivity.kt  <- WebView + file picker (SAF) + backup
 tests/core.test.js <- tes logika dengan Node (tanpa Android)

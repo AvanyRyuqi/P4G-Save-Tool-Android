@@ -28,6 +28,7 @@ window.P4GPages = function (ui) {
     advisor: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5.500a3 3 0 010 5.500M17.500 14.500c2.200.7 3.500 2.600 3.500 5.500"/>',
     cards: '<rect x="8" y="3" width="12" height="16" rx="2"/><path d="M5 7H4v13a1 1 0 001 1h10v-1"/>',
     gallery: '<path d="M3 6h6l2 3h10v11H3z"/>',
+    room: '<rect x="2.500" y="6" width="8" height="12" rx="1.500"/><rect x="13.500" y="6" width="8" height="12" rx="1.500"/><path d="M12 3v18"/>',
     search: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>',
   };
   const icon = (name) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || ICONS.more) + '</svg>';

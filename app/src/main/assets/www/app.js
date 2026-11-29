@@ -1622,7 +1622,7 @@
   const SCREENS = window.P4GScreens({
     h, t, openSheet, pick, toast, DB, PK, AFF_LABEL, affCell, personaName, skillName, skillSummary, protagName, bridge,
     ELEM_NAMES: P4GPersona.ELEMENTS.map((e) => SKILL_ELEMS[e]), elemName: (code) => SKILL_ELEMS[code] || code,
-    showSkillInfo, showFusion, unlockNote, state: () => S, slot: () => slotIdx, team: teamOf,
+    showSkillInfo, showFusion, unlockNote, state: () => S, slot: () => slotIdx, team: teamOf, showTree: (result) => ROOMS.showTree(result),
   });
   const GUIDES = window.P4GGuides({
     h, t, openSheet, pick, toast, confirm: (message) => confirmDialog(message, t('ok')), DB, PK, GUIDE, affCell, personaName, skillName, skillSummary,
@@ -1631,10 +1631,15 @@
     /** Records an edit made by a screen and redraws the tab behind it. */
     changed: () => { markDirty(); commitSnap(); render(); },
   });
+  const ROOMS = window.P4GRoomScreens({
+    h, t, openSheet, pick, DB, PK, personaName, skillName, showSkillInfo, showFusion, unlockNote, state: () => S,
+    showPlanner: SCREENS.showPlanner, showDexEntry: SCREENS.showDexEntry,
+    personaCard: (p, opts) => PAGES.personaCard(p, opts),
+  });
   /** Every tool by key: [title key, open]. */
   const toolList = () => {
     const all = {
-      planner: ['pl_title', () => SCREENS.showPlanner()], fusion: ['fu_title', () => showFusion()], ready: ['rd_title', () => GUIDES.showReady()],
+      room: ['rm_title', () => ROOMS.showRoom()], planner: ['pl_title', () => SCREENS.showPlanner()], fusion: ['fu_title', () => showFusion()], ready: ['rd_title', () => GUIDES.showReady()],
       dex: ['dx_title', () => SCREENS.showDex()], duel: ['du_title', () => GUIDES.showDuel()], locks: ['lk_title', () => GUIDES.showLocks()],
       schedule: ['sl_title', () => GUIDES.showSchedule()], advisor: ['ad_title', () => GUIDES.showAdvisor()], shadows: ['sh_title', () => SCREENS.showShadows()],
       team: ['el_team', showTeam], cards: ['sc_title', () => GUIDES.showCards()], card: ['cd_title', () => SCREENS.showCard()],

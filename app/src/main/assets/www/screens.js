@@ -303,7 +303,9 @@ window.P4GScreens = function (ui) {
           ui.unlockNote(s.id)));
       }
     });
-    el.append(list, hint(t('pl_how')), hint(t('pl_rule_note')));
+    el.append(list);
+    if (steps.length > 1) el.append(h('button', { class: 'btn wide tree-open', onclick: () => ui.showTree(result) }, t('ft_open')));
+    el.append(hint(t('pl_how')), hint(t('pl_rule_note')));
     return el;
   }
 

@@ -369,3 +369,37 @@ main.zap { animation: zap .3s ease-out; }
 main.zap::before { content: attr(data-channel); position: fixed; right: 16px; top: calc(84px + env(safe-area-inset-top)); z-index: 5; padding: 2px 10px; background: #17130a; color: #72e59c; font: 900 22px/1.4 monospace; pointer-events: none; }
 @keyframes zap { 0% { opacity: .2; transform: scaleY(.96); filter: brightness(1.8); } 60% { opacity: 1; filter: brightness(1.15); } 100% { transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { main.zap { animation: none; } }
+
+/* Fusion Room: two cards on the table, the result below */
+.ritual { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; margin-bottom: 14px; }
+.ritual > span { align-self: center; font-size: calc(28px * var(--fz, 1)); font-weight: 900; }
+.ritual-slot { display: flex; min-width: 0; }
+.skillchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.skillchips .chip { max-width: 100%; white-space: normal; text-align: left; color: var(--text); font: inherit; }
+.pcard.reveal { animation: reveal .55s ease-out; }
+@keyframes reveal { from { transform: perspective(700px) rotateY(88deg); filter: brightness(2.2); } 55% { filter: brightness(1.35); } to { transform: perspective(700px) rotateY(0); filter: none; } }
+@media (prefers-reduced-motion: reduce) { .pcard.reveal { animation: none; } }
+
+/* Fusion Tree: the goal on top, what goes into it below */
+.treepage { display: flex; flex-direction: column; height: 100%; }
+.treepage > .toolbar, .treepage > .hint, .treeprogress { flex: none; }
+.treeprogress { margin: 0 0 8px; font-weight: 700; }
+.treeview { flex: 1; min-height: 240px; overflow: auto; touch-action: pan-x pan-y; border: 2px solid var(--line); border-radius: var(--radius); }
+.treecanvas { width: max-content; margin: 0 auto; padding: 14px 8px; }
+.tree, .tree ul { display: flex; justify-content: center; list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; display: flex; flex-direction: column; align-items: center; padding: 0 5px; }
+.tree ul { position: relative; padding-top: 18px; }
+.tree ul::before { content: ''; position: absolute; top: 0; left: calc(50% - 1px); height: 18px; border-left: 2px solid var(--muted); }
+.tree ul > li { padding-top: 18px; }
+.tree ul > li::before, .tree ul > li::after { content: ''; position: absolute; top: 0; width: 50%; height: 18px; border-top: 2px solid var(--muted); }
+.tree ul > li::before { left: 0; }
+.tree ul > li::after { left: calc(50% - 1px); border-left: 2px solid var(--muted); }
+.tree ul > li:first-child::before, .tree ul > li:last-child::after { border-top: 0; }
+.tree ul > li:only-child { padding-top: 0; }
+.tree ul > li:only-child::before, .tree ul > li:only-child::after { display: none; }
+.node { display: flex; flex-direction: column; gap: 2px; width: 150px; min-height: 52px; padding: 6px 8px 8px; text-align: left; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--line); border-top: 6px solid var(--accent); border-radius: 6px; cursor: pointer; }
+.node.get { border-top-color: var(--muted); }
+.node b, .node small { overflow-wrap: anywhere; }
+.node small { color: var(--muted); }
+.node.done { border-color: var(--ok); }
+.node.done b { color: var(--ok); }

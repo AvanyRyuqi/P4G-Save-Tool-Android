@@ -148,12 +148,25 @@ test('i18n: both languages have identical keys/placeholders and app.js only uses
   assert.deepStrictEqual(Object.keys(id).sort(), Object.keys(en).sort());
   const ph = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
   for (const k of Object.keys(id)) assert.strictEqual(ph(id[k]), ph(en[k]), 'placeholders differ: ' + k);
-  const ui = ['app.js', 'screens.js', 'guides.js', 'home.js', 'pages.js'].map((f) => fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www', f), 'utf8')).join('\n');
+  const ui = ['app.js', 'screens.js', 'guides.js', 'home.js', 'pages.js', 'room.js'].map((f) => fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www', f), 'utf8')).join('\n');
   const used = new Set([...ui.matchAll(/\bt\('([a-z_0-9]+)'[,)]/g)].map((m) => m[1]));
   ['tab_home', 'tab_team', 'tab_persona', 'tab_inv', 'tab_world', 'tab_comp'].forEach((k) => used.add(k)); // used via TABS
   for (const k of used) assert.ok(k in en, 'missing i18n key: ' + k);
   // error codes thrown by the core / sent by Kotlin need an err_* text
   for (const c of ['too_small', 'not_binslot', 'open_fail', 'save_fail', 'slot_save_fail', 'slot_not_saved', 'invalid_data', 'perm_denied', 'scan_fail']) assert.ok(('err_' + c) in en, c);
+});
+
+test('i18n: no key is written twice in one language', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www/i18n.js'), 'utf8');
+  const parts = src.split(/\n  en: \{/);
+  assert.strictEqual(parts.length, 2);
+  const win = {}; new Function('window', src)(win);
+  parts.forEach((part, i) => {
+    const bare = part.replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g, '""'); // so that text inside strings is not read as keys
+    const keys = [...bare.matchAll(/(?:^\s*|,\s*)([A-Za-z_]\w*)\s*:/gm)].map((m) => m[1]).filter((k) => k !== 'id' && k !== 'en');
+    assert.deepStrictEqual(keys.filter((k, n) => keys.indexOf(k) !== n), [], 'language ' + i);
+    assert.ok(keys.length >= Object.keys(win.P4G_I18N[i ? 'en' : 'id']).length, 'keys read: ' + keys.length);
+  });
 });
 
 test('validate: flags risky values and is quiet for sane saves', () => {
@@ -792,4 +805,59 @@ test('next rank answers follow the route of the save', () => {
   assert.strictEqual(SCHED.request(save, req).state, 'ready');
   for (let n = 2; n <= 10; n++) assert.ok(SCHED.request(save, SCHED.lesson('empress', n, false)[0].req), 'Margaret rank ' + n);
   assert.strictEqual(SCHED.request(save, 'Expression 2 (Eloquent).'), null);
+});
+
+// ---------------------------------------------------------------- Fusion Room and fusion tree
+const P4GRoom = require('../app/src/main/assets/www/p4g-room.js');
+function roomKit() {
+  const kit = plannerKit();
+  const ROOM = P4GRoom.create(kit.data, kit.PK, kit.PL, P4GPlanner.slotsFor);
+  return Object.assign(kit, { ROOM });
+}
+
+test('fusion room gives the calculator result and only inheritable skills', () => {
+  const { ROOM, PK, PL, own } = roomKit();
+  const a = own('Izanagi'), b = own('Pixie');
+  const out = ROOM.fuse(a, b);
+  assert.strictEqual(out.id, PK.fusePair(a.id, b.id));
+  assert.ok(out.innate.length > 0);
+  const parents = new Set(a.skills.concat(b.skills).filter(Boolean));
+  assert.ok(out.pool.every((s) => parents.has(s) && !out.innate.includes(s) && PL.canInherit(out.id, s)));
+  assert.ok(out.slots <= out.pool.length && out.slots <= P4GPlanner.slotsFor(out.distinct) && out.slots + out.innate.length <= 8);
+  assert.strictEqual(ROOM.fuse(a, a), null);
+  assert.strictEqual(ROOM.fuse(a, null), null);
+  assert.strictEqual(ROOM.fuse(a, { id: 0, skills: [] }), null);
+});
+
+test('fusion room lists the partners of one Persona', () => {
+  const { ROOM, PK, owned } = roomKit();
+  const list = ROOM.partners(owned[0], owned.slice(1));
+  assert.ok(list.length > 0);
+  assert.ok(list.every((x) => x.id === PK.fusePair(owned[0].id, x.partner.id)));
+  assert.ok(list.every((x, i) => !i || PK.base(list[i - 1].id).lvl <= PK.base(x.id).lvl));
+  assert.deepStrictEqual(ROOM.partners({ id: 0, skills: [] }, owned), []);
+});
+
+test('fusion tree holds every planner step once under the goal', () => {
+  const { PL, pid, sid, owned } = roomKit();
+  const r = PL.plan({ target: pid('Yoshitsune'), skills: ['Brave Blade', 'Power Charge', 'Apt Pupil', 'Null Wind'].map(sid), owned, allowNew: true, maxLevel: 99 });
+  const root = P4GRoom.tree(r.steps);
+  assert.strictEqual(root.step.id, pid('Yoshitsune'));
+  const seen = [];
+  (function walk(n) { seen.push(n.index); n.children.forEach(walk); })(root);
+  assert.deepStrictEqual(seen.slice().sort((a, b) => a - b), r.steps.map((s, i) => i));
+  assert.deepStrictEqual(P4GRoom.below(r.steps, root.index).sort((a, b) => a - b), seen.sort((a, b) => a - b));
+  assert.strictEqual(P4GRoom.tree([]), null);
+});
+
+test('ticking a tree step covers its ingredients, unticking drops what used it', () => {
+  const step = (type, id, from) => ({ type, id, level: 1, has: [], from });
+  const steps = [step('get', 1), step('get', 2), step('fuse', 3, [0, 1]), step('level', 3, 2), step('get', 4), step('fuse', 5, [3, 4])];
+  let done = P4GRoom.toggle(steps, new Set(), 3);
+  assert.deepStrictEqual([...done].sort(), [0, 1, 2, 3]);
+  done = P4GRoom.toggle(steps, done, 5);
+  assert.strictEqual(done.size, 6);
+  done = P4GRoom.toggle(steps, done, 2);
+  assert.deepStrictEqual([...done].sort(), [0, 1, 4]);
+  assert.notStrictEqual(P4GRoom.signature(steps), P4GRoom.signature(steps.slice(0, 3)));
 });

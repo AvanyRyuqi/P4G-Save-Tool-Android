@@ -1,6 +1,6 @@
 /*
- * P4G Save Tool - play helper screens: fuse now, locked Personas, party advice, Persona duel, the skill
- * card book and the Social Link schedule. Only "use this party" writes to the save, and only after asking.
+ * P4G Save Tool - play helper screens: fuse now, locked Personas, party advice, Team Brain, Persona duel,
+ * the skill card book and the Social Link schedule. Only "use this party" writes to the save, after asking.
  * app.js hands over its helpers.
  */
 window.P4GGuides = function (ui) {
@@ -8,6 +8,7 @@ window.P4GGuides = function (ui) {
   const { h, t, openSheet, pick, confirm, DB, PK, GUIDE, ELEM_NAMES, personaName, skillName, affCell, memberName } = ui;
   const metaData = window.P4G_PERSONA_DATA;
   const SH = P4GShadows.create(window.P4G_SHADOW_DATA);
+  const BRAIN = P4GBrain.create(metaData, PK, P4GPlanner.create(metaData, PK), P4GPlanner.slotsFor, GUIDE);
   const hint = (text, cls) => h('p', { class: 'hint' + (cls ? ' ' + cls : '') }, text);
   const heading = (text) => h('h5', { class: 'sub' }, text);
   const chips = (options, current, onPick, cls) => h('div', { class: 'chips' + (cls ? ' ' + cls : '') },
@@ -86,21 +87,36 @@ window.P4GGuides = function (ui) {
 
   // ================================================================ party advice
   const plan = { dungeon: 0, members: null };
+  const first = (i) => memberName(i).split(' ')[0];
+  async function useParty(S, members, handle) {
+    const names = members.map(first).join(', ');
+    if (!(await confirm(t('ad_use_q', { names })))) return;
+    // the party byte is one more than the member's index in the save
+    S.party = [0, 1, 2].map((n) => (members[n] == null ? 0 : members[n] + 1));
+    ui.changed(); handle.close(); ui.toast(t('ad_used', { names }));
+  }
+  /** Dungeon and member choice, shared by the advisor and Team Brain. */
+  function planForm(available, repaint) {
+    return [
+      selector(plan.dungeon == null ? t('sh_all') : SH.dungeons[plan.dungeon], async () => {
+        const options = [{ id: -1, name: t('sh_all'), sub: '' }].concat(SH.dungeons.map((d, i) => ({ id: i, name: d, sub: String(SH.find({ dungeon: i }).length) })));
+        const id = await pick(t('sh_dungeon'), options, plan.dungeon == null ? -1 : plan.dungeon);
+        if (id !== undefined) { plan.dungeon = id < 0 ? null : id; repaint(); }
+      }),
+      hint(t('ad_members')),
+      h('div', { class: 'chips wrap' }, available.map((i) => {
+        const on = plan.members.includes(i);
+        return h('button', { class: 'chip' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => { plan.members = on ? plan.members.filter((x) => x !== i) : plan.members.concat(i); repaint(); } }, first(i));
+      })),
+    ];
+  }
   function showAdvisor() {
     const S = ui.state();
     if (!S) return;
     const available = GUIDE.fighters(S);
     if (!plan.members) plan.members = available.slice();
     const head = h('div'), body = h('div', { class: 'list' });
-    const first = (i) => memberName(i).split(' ')[0];
     let handle;
-    async function use(r) {
-      const names = r.members.map(first).join(', ');
-      if (!(await confirm(t('ad_use_q', { names })))) return;
-      // the party byte is one more than the member's index in the save
-      S.party = [0, 1, 2].map((n) => (r.members[n] == null ? 0 : r.members[n] + 1));
-      ui.changed(); handle.close(); ui.toast(t('ad_used', { names }));
-    }
     function card(r, n) {
       const lead = S.mcSlots[r.slot];
       const who = (m) => (m ? first(m) : ui.protagName());
@@ -114,20 +130,10 @@ window.P4GGuides = function (ui) {
         r.risks.slice(0, 3).map((k) => hint(t('ad_risk', { who: who(k.member), el: ELEM_NAMES[k.element], pct: Math.round(k.share * 100) }), 'warn')),
         r.risks.length ? null : h('p', { class: 'hint ok' }, t('ad_safe')),
         r.unknown.length ? hint(t('sh_unknown', { who: r.unknown.map(who).join(', ') }), 'warn') : null,
-        h('button', { class: 'btn accent wide', onclick: () => use(r) }, t('ad_use')));
+        h('button', { class: 'btn accent wide', onclick: () => useParty(S, r.members, handle) }, t('ad_use')));
     }
     function paint() {
-      head.replaceChildren(h('p', { class: 'hint', style: 'margin-top:0' }, t('ad_intro')),
-        selector(plan.dungeon == null ? t('sh_all') : SH.dungeons[plan.dungeon], async () => {
-          const options = [{ id: -1, name: t('sh_all'), sub: '' }].concat(SH.dungeons.map((d, i) => ({ id: i, name: d, sub: String(SH.find({ dungeon: i }).length) })));
-          const id = await pick(t('sh_dungeon'), options, plan.dungeon == null ? -1 : plan.dungeon);
-          if (id !== undefined) { plan.dungeon = id < 0 ? null : id; paint(); }
-        }),
-        hint(t('ad_members')),
-        h('div', { class: 'chips wrap' }, available.map((i) => {
-          const on = plan.members.includes(i);
-          return h('button', { class: 'chip' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => { plan.members = on ? plan.members.filter((x) => x !== i) : plan.members.concat(i); paint(); } }, first(i));
-        })));
+      head.replaceChildren(h('p', { class: 'hint', style: 'margin-top:0' }, t('ad_intro')), ...planForm(available, paint));
       const results = GUIDE.advise(S, SH.find({ dungeon: plan.dungeon }), { members: plan.members });
       body.replaceChildren(...results.map(card));
       if (!results.length) body.append(h('p', { class: 'empty' }, t('ad_none')));
@@ -135,6 +141,89 @@ window.P4GGuides = function (ui) {
     }
     paint();
     handle = openSheet(t('ad_title'), h('div', null, head, body), { full: true });
+  }
+
+  // ================================================================ Team Brain
+  const STEP = { slot: 'br_step_slot', comp: 'br_step_comp', fuse: 'br_step_fuse' };
+  function showBrain() {
+    const S = ui.state();
+    if (!S) return;
+    const available = GUIDE.fighters(S);
+    if (!plan.members) plan.members = available.slice();
+    const head = h('div'), body = h('div', { class: 'list', 'aria-live': 'polite' });
+    let job = 0, closed = false, handle;
+
+    function planCard(r, previous) {
+      const c = r.candidate, lead = c.p, offered = c.offer;
+      const who = (m) => (m ? first(m) : ui.protagName());
+      const shown = offered ? Object.assign(PK.defaults(lead.id), { id: lead.id, skills: lead.skills.concat(r.inherit) }) : lead;
+      const where = (x) => (x.src === 'slot' ? t('slot_n', { n: x.slot + 1 }) : t('tab_comp'));
+      const el = h('div', { class: 'card brain-plan' }, h('h3', null, t(STEP[r.kind])),
+        h('p', { class: 'covered' }, h('b', null, r.covered + ' / ' + r.total), ' ' + t('br_covered')),
+        h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.round(r.covered * 100 / r.total) + '%' })));
+      if (previous) {
+        const gain = r.covered - previous.covered;
+        el.append(h('p', { class: 'hint ok' }, gain > 0 ? t('br_gain', { n: gain }) : t('br_safer')));
+      }
+      el.append(ui.personaCard(shown, { label: r.kind === 'slot' ? t('slot_n', { n: c.slot + 1 }) : t(r.kind === 'comp' ? 'br_summon' : 'br_result'), onclick: () => ui.showDexEntry(lead.id) }));
+      if (r.kind !== 'slot' && PK.base(lead.id).lvl > S.mcLevel) el.append(hint(t('fu_level', { lv: S.mcLevel }), 'warn'));
+      if (offered) {
+        el.append(h('p', null, t('br_fuse', { from: offered.from.map((x) => personaName(x.p.id) + ' (' + where(x) + ')').join(' + ') })),
+          h('p', null, r.inherit.length ? t('pl_inherit', { skills: r.inherit.map(skillName).join(', ') }) : t('br_no_inherit')));
+        const note = ui.unlockNote(lead.id);
+        if (note) el.append(note);
+      }
+      el.append(h('p', { class: 'lineup' }, r.members.map(first).join(', ') || t('ad_alone')),
+        hint(r.elements.length ? t('ad_with', { els: r.elements.map((i) => ELEM_NAMES[i]).join(', ') }) : t('ad_with_none')));
+      r.risks.slice(0, 3).forEach((k) => el.append(hint(t('ad_risk', { who: who(k.member), el: ELEM_NAMES[k.element], pct: Math.round(k.share * 100) }), 'warn')));
+      if (!r.risks.length) el.append(h('p', { class: 'hint ok' }, t('ad_safe')));
+      if (r.unknown.length) el.append(hint(t('sh_unknown', { who: r.unknown.map(who).join(', ') }), 'warn'));
+      if (r.missed.length) {
+        const names = r.missed.slice(0, 6).map((x) => x.n).join(', ');
+        const more = r.missed.length > 6 ? ' ' + t('br_more', { n: r.missed.length - 6 }) : '';
+        const would = ELEM_NAMES.map((name, i) => ({ name, n: r.missed.filter((x) => x.x[i] === 'w').length })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 3);
+        el.append(hint(t('br_missed', { names: names + more })));
+        if (would.length) el.append(hint(t('br_would', { els: would.map((x) => x.name + ' (' + x.n + ')').join(', ') })));
+      }
+      if (offered) {
+        const keys = offered.from.map((x) => (x.src === 'slot' ? 's' + x.slot : 'c' + x.p.id));
+        el.append(keys.length === 2
+          ? h('button', { class: 'btn wide', onclick: () => ui.showRoom(keys) }, t('br_room'))
+          : h('button', { class: 'btn wide', onclick: () => ui.showFusion(lead.id) }, t('fu_for_this')));
+      }
+      el.append(h('button', { class: 'btn accent wide', onclick: () => useParty(S, r.members, handle) }, t('ad_use')));
+      return el;
+    }
+    function run() {
+      const mine = ++job;
+      const search = BRAIN.search(S, SH.find({ dungeon: plan.dungeon }), { members: plan.members });
+      const progress = hint(t('pl_searching'));
+      body.replaceChildren(progress);
+      const slice = () => {
+        if (closed || mine !== job) return;
+        const until = Date.now() + 40;
+        let x;
+        do { x = search.next(); } while (!x.done && Date.now() < until);
+        if (!x.done) { progress.textContent = t('br_trying', { n: x.value }); setTimeout(slice, 0); return; }
+        show(x.value);
+      };
+      setTimeout(slice, 30);
+    }
+    function show(result) {
+      const { plans, tried } = result;
+      body.replaceChildren();
+      if (!plans.length) { body.append(h('p', { class: 'empty' }, t('br_none'))); return; }
+      body.append(hint(t('br_tried', { n: tried })));
+      plans.forEach((r, i) => body.append(planCard(r, plans[i - 1])));
+      if (plans.length === 1 && plans[0].kind === 'slot') body.append(h('p', { class: 'hint ok' }, t('br_slot_best')));
+      body.append(hint(t('br_note')));
+    }
+    function paint() {
+      head.replaceChildren(h('p', { class: 'hint', style: 'margin-top:0' }, t('br_intro')), ...planForm(available, paint));
+      run();
+    }
+    paint();
+    handle = openSheet(t('br_title'), h('div', null, head, body), { full: true, onClose: () => { closed = true; } });
   }
 
   // ================================================================ duel
@@ -325,5 +414,5 @@ window.P4GGuides = function (ui) {
     openSheet(t('sl_title'), h('div', null, head, body), { full: true });
   }
 
-  return { showReady, showLocks, showAdvisor, showDuel, showCards, showSchedule };
+  return { showReady, showLocks, showAdvisor, showBrain, showDuel, showCards, showSchedule };
 };

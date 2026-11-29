@@ -323,3 +323,100 @@ details.fold[open] summary::before { content: '\2212'; }
 .answer.bad { border-color: var(--danger); }
 .answer.bad b { color: var(--danger); text-align: right; }
 .hint.url { overflow-wrap: anywhere; user-select: text; }
+
+/* a full sheet is a page: it covers the screen and has a back button */
+.sheet.full { height: 100%; max-height: 100%; border-radius: 0; padding-top: env(safe-area-inset-top); }
+.sheet.full header .leave { font-size: calc(26px * var(--fz, 1)); line-height: 1; }
+.sheet.full header h4 { min-width: 0; overflow-wrap: anywhere; }
+
+/* Persona cards */
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.pcard { --tone: #b9b6ad; display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 0; padding: 0 10px 10px; overflow: hidden; text-align: left; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+button.pcard { cursor: pointer; }
+.pcard .band { display: flex; justify-content: space-between; gap: 6px; margin: 0 -10px; padding: 4px 10px; background: var(--tone); color: #17130a; font-size: calc(12px * var(--fz, 1)); font-weight: 700; }
+.pcard .band span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard .band span:last-child { flex: none; }
+.pcard > b { font-size: calc(18px * var(--fz, 1)); line-height: 1.15; overflow-wrap: anywhere; }
+.pcard .where { color: var(--muted); overflow-wrap: anywhere; }
+.pcard .where em { margin-left: 6px; padding: 0 5px; border: 1px solid var(--ok); border-radius: 3px; color: var(--ok); font-style: normal; white-space: nowrap; }
+.pcard .mini { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 6px; margin-top: auto; }
+.pcard .mini i { font-style: normal; font-size: calc(11px * var(--fz, 1)); color: var(--muted); font-variant-numeric: tabular-nums; }
+.pcard .mini i:nth-child(3n) { text-align: right; color: var(--text); }
+.pcard .track { height: 6px; background: var(--surface-2); }
+.pcard .track span { display: block; height: 100%; background: var(--tone); }
+.pcard .weak { color: var(--danger); font-size: calc(12px * var(--fz, 1)); overflow-wrap: anywhere; }
+.pcard .weak.none { color: var(--ok); }
+.pcard.empty-card { border-style: dashed; min-height: 110px; }
+.pcard.empty-card .band { background: var(--surface-2); color: var(--muted); }
+.pcard.empty-card > b { margin: auto; color: var(--muted); }
+.pcard.big { margin-bottom: 8px; touch-action: pan-y; user-select: none; }
+.pcard.big > b { font-size: calc(30px * var(--fz, 1)); }
+.pcard.big .track { height: 10px; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.pager .btn { min-width: 64px; font-size: calc(22px * var(--fz, 1)); }
+
+/* section switch, search launcher, protagonist row */
+.segmented { display: flex; margin: 4px 0 12px; border: 2px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.segmented button { flex: 1; min-width: 0; min-height: 44px; border: 0; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+.segmented button.on { background: var(--accent); color: var(--accent-ink); }
+.findbar { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-bottom: 12px; padding: 8px 14px; text-align: left; font: inherit; color: var(--muted); background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.findbar svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.findbar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.item.lead { margin-bottom: 12px; }
+
+/* changing channel */
+main.zap { animation: zap .3s ease-out; }
+main.zap::before { content: attr(data-channel); position: fixed; right: 16px; top: calc(84px + env(safe-area-inset-top)); z-index: 5; padding: 2px 10px; background: #17130a; color: #72e59c; font: 900 22px/1.4 monospace; pointer-events: none; }
+@keyframes zap { 0% { opacity: .2; transform: scaleY(.96); filter: brightness(1.8); } 60% { opacity: 1; filter: brightness(1.15); } 100% { transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { main.zap { animation: none; } }
+
+/* Fusion Room: two cards on the table, the result below */
+.ritual { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; margin-bottom: 14px; }
+.ritual > span { align-self: center; font-size: calc(28px * var(--fz, 1)); font-weight: 900; }
+.ritual-slot { display: flex; min-width: 0; }
+.skillchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.skillchips .chip { max-width: 100%; white-space: normal; text-align: left; color: var(--text); font: inherit; }
+.pcard.reveal { animation: reveal .55s ease-out; }
+@keyframes reveal { from { transform: perspective(700px) rotateY(88deg); filter: brightness(2.2); } 55% { filter: brightness(1.35); } to { transform: perspective(700px) rotateY(0); filter: none; } }
+@media (prefers-reduced-motion: reduce) { .pcard.reveal { animation: none; } }
+
+/* Fusion Tree: the goal on top, what goes into it below */
+.treepage { display: flex; flex-direction: column; height: 100%; }
+.treepage > .toolbar, .treepage > .hint, .treeprogress { flex: none; }
+.treeprogress { margin: 0 0 8px; font-weight: 700; }
+.treeview { flex: 1; min-height: 240px; overflow: auto; touch-action: pan-x pan-y; border: 2px solid var(--line); border-radius: var(--radius); }
+.treecanvas { width: max-content; margin: 0 auto; padding: 14px 8px; }
+.tree, .tree ul { display: flex; justify-content: center; list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; display: flex; flex-direction: column; align-items: center; padding: 0 5px; }
+.tree ul { position: relative; padding-top: 18px; }
+.tree ul::before { content: ''; position: absolute; top: 0; left: calc(50% - 1px); height: 18px; border-left: 2px solid var(--muted); }
+.tree ul > li { padding-top: 18px; }
+.tree ul > li::before, .tree ul > li::after { content: ''; position: absolute; top: 0; width: 50%; height: 18px; border-top: 2px solid var(--muted); }
+.tree ul > li::before { left: 0; }
+.tree ul > li::after { left: calc(50% - 1px); border-left: 2px solid var(--muted); }
+.tree ul > li:first-child::before, .tree ul > li:last-child::after { border-top: 0; }
+.tree ul > li:only-child { padding-top: 0; }
+.tree ul > li:only-child::before, .tree ul > li:only-child::after { display: none; }
+.node { display: flex; flex-direction: column; gap: 2px; width: 150px; min-height: 52px; padding: 6px 8px 8px; text-align: left; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--line); border-top: 6px solid var(--accent); border-radius: 6px; cursor: pointer; }
+.node.get { border-top-color: var(--muted); }
+.node b, .node small { overflow-wrap: anywhere; }
+.node small { color: var(--muted); }
+.node.done { border-color: var(--ok); }
+.node.done b { color: var(--ok); }
+
+/* Team Brain: one card per step of effort */
+.brain-plan p { margin: 6px 0; overflow-wrap: anywhere; }
+.brain-plan .covered b { font-size: calc(28px * var(--fz, 1)); font-variant-numeric: tabular-nums; }
+.brain-plan .pcard { margin: 10px 0; }
+.brain-plan .lineup { font-weight: 700; }
+
+/* Time Machine: copies on a rail, newest first */
+.timeline { list-style: none; margin: 10px 0 0; padding: 0 0 0 22px; border-left: 3px solid var(--line); }
+.timeline li { position: relative; margin-bottom: 10px; }
+.timeline li::before { content: ''; position: absolute; left: -30px; top: 18px; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+.moment { width: 100%; text-align: left; font: inherit; color: var(--text); }
+.moment small, .timepart .changes { overflow-wrap: anywhere; }
+.moment .differs { color: var(--accent); }
+:root[data-theme=light] .moment .differs { color: inherit; font-weight: 700; }
+.timepart .check { margin-top: 0; }
+.timepart details.fold { margin-top: 0; }

@@ -148,9 +148,9 @@ test('i18n: both languages have identical keys/placeholders and app.js only uses
   assert.deepStrictEqual(Object.keys(id).sort(), Object.keys(en).sort());
   const ph = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
   for (const k of Object.keys(id)) assert.strictEqual(ph(id[k]), ph(en[k]), 'placeholders differ: ' + k);
-  const app = fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www/app.js'), 'utf8');
-  const used = new Set([...app.matchAll(/\bt\('([a-z_0-9]+)'[,)]/g)].map((m) => m[1]));
-  ['tab_stats', 'tab_inv', 'tab_social', 'tab_comp', 'tab_other'].forEach((k) => used.add(k)); // used via TABS
+  const ui = ['app.js', 'screens.js', 'guides.js', 'home.js'].map((f) => fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www', f), 'utf8')).join('\n');
+  const used = new Set([...ui.matchAll(/\bt\('([a-z_0-9]+)'[,)]/g)].map((m) => m[1]));
+  ['tab_home', 'tab_stats', 'tab_inv', 'tab_social', 'tab_comp'].forEach((k) => used.add(k)); // used via TABS
   for (const k of used) assert.ok(k in en, 'missing i18n key: ' + k);
   // error codes thrown by the core / sent by Kotlin need an err_* text
   for (const c of ['too_small', 'not_binslot', 'open_fail', 'save_fail', 'slot_save_fail', 'slot_not_saved', 'invalid_data', 'perm_denied', 'scan_fail']) assert.ok(('err_' + c) in en, c);
@@ -255,4 +255,541 @@ test('skill info covers every selectable skill and matches by id', () => {
   assert.deepStrictEqual(selectable.filter((s) => norm(info[s.id].n) !== s.name).map((s) => s.id), []);
   assert.deepStrictEqual([info[1].c, info[1].d, info[120].c], ['4 SP', '√40 pwr', '6% HP']);
   assert.ok(Object.values(info).every((v) => !/\$\d/.test(v.d || '')));
+});
+
+// ------------------------------------------------------------ Persona data, affinities, fusion
+function personaKit() {
+  const www = path.join(__dirname, '../app/src/main/assets/www/');
+  const win = {};
+  for (const f of ['db.js', 'persona-data.js']) new Function('window', fs.readFileSync(www + f, 'utf8'))(win);
+  const full = win.P4G_DB, data = win.P4G_PERSONA_DATA;
+  const PK = require(www + 'p4g-persona.js').create(data, full, P4G.xpForLevel);
+  const pid = (n) => { const i = full.personae.lastIndexOf(n); assert.ok(i > 0, 'Persona ' + n); return i; };
+  const sid = (n) => { const i = full.allSkills.indexOf(n); assert.ok(i > 0, 'skill ' + n); return i; };
+  return { PK, data, full, pid, sid };
+}
+
+test('Persona data covers the selectable Personas and uses known skill ids', () => {
+  const { data, full } = personaKit();
+  const noData = P4G.buildCatalog(db).personae.filter((x) => x.id !== 0 && !data.personas[x.id]).map((x) => x.name);
+  // placeholders and enemy-only entries the source does not describe
+  assert.deepStrictEqual(noData.filter((n) => !/^(Black Izanami|Okami)$/.test(n) && /^[A-Za-z]/.test(n)), []);
+  for (const d of Object.values(data.personas)) {
+    assert.match(d.x, /^[w\-Ssnrd]{8}$/);
+    if (d.k) { assert.strictEqual(d.s.length, 5); for (const [s] of d.k) assert.ok(full.allSkills[s], 'skill id ' + s); }
+  }
+});
+
+test('default level, stats and skills follow the requested level', () => {
+  const { PK, pid, sid } = personaKit();
+  const base = PK.defaults(pid('Izanagi'));
+  assert.deepStrictEqual([base.level, base.totalxp, base.st, base.ma, base.de, base.ag, base.lu], [1, 0, 3, 2, 2, 3, 2]);
+  assert.deepStrictEqual(base.skills, [sid('Zio'), sid('Cleave'), sid('Rakukaja'), 0, 0, 0, 0, 0]);
+  assert.deepStrictEqual(PK.defaults(pid('Izanagi'), 5).skills.slice(3, 6), [sid('Rakunda'), sid('Tarukaja'), 0]);
+  // never below the base level
+  assert.strictEqual(PK.defaults(pid('Magatsu-Izanagi'), 1).level, 77);
+  // only the latest eight skills fit
+  const late = PK.defaults(pid('Jiraiya'), 99);
+  assert.strictEqual(late.skills.length, 8); assert.ok(!late.skills.includes(sid('Garu'))); assert.strictEqual(late.skills[7], sid('Wind Amp'));
+  // evolved party Personas and unknown ids have no defaults and are left alone
+  const p = P4G.newPersona(pid('Susano-O'));
+  assert.strictEqual(PK.applyDefaults(p, p.id), false);
+  assert.deepStrictEqual(p, P4G.newPersona(pid('Susano-O')));
+});
+
+test('defaults survive a save round trip', () => {
+  const { PK, pid } = personaKit();
+  const orig = fakeSave(), s = P4G.parse(orig);
+  assert.ok(PK.applyDefaults(s.mcSlots[3], pid('Pixie')));
+  const again = P4G.parse(P4G.serialize(s, orig)).mcSlots[3];
+  assert.deepStrictEqual(again, s.mcSlots[3]);
+});
+
+test('affinities combine base data with passive skills', () => {
+  const { PK, pid, sid } = personaKit();
+  const codes = (c) => c.map((x) => x.code).join('');
+  assert.strictEqual(codes(PK.affinities(pid('Izanagi'), [])), '---swSn-');
+  assert.strictEqual(codes(PK.affinities(pid('Izanagi'), [sid('Null Wind'), sid('Resist Dark'), sid('Absorb Fire')])), '-d-snSn-');
+  assert.strictEqual(codes(PK.affinities(pid('Susano-O'), [])), '-s-wn---');
+  assert.strictEqual(PK.affinities(60000, []), null);
+  const sum = PK.teamSummary([PK.affinities(pid('Izanagi'), []), PK.affinities(pid('Jiraiya'), []), null]);
+  assert.deepStrictEqual(sum[4], { elem: 'win', weak: 1, guard: 1 });
+  assert.deepStrictEqual(sum[3], { elem: 'ele', weak: 1, guard: 1 });
+});
+
+test('fusion recipes: special, two and three Persona', () => {
+  const { PK, data, pid } = personaKit();
+  assert.deepStrictEqual(PK.recipes(pid('Alice'), { triple: true }), { special: [pid('Belial'), pid('Nebiros')], pairs: [], triples: [] });
+  assert.strictEqual(PK.recipes(pid('Jiraiya')), null);
+  assert.strictEqual(PK.recipes(206), null);
+  const races = data.chart.races, idx = (id) => races.indexOf(data.personas[id].r);
+  const specialPairs = new Set(Object.values(data.special).filter((v) => v.length === 2).map((v) => v.slice().sort().join()));
+  let total = 0;
+  for (const target of PK.targets()) {
+    const r = PK.recipes(target);
+    total += r.pairs.length;
+    for (const [a, b] of r.pairs) {
+      assert.ok(a && b && a !== b && a !== target && b !== target, 'ingredients of ' + target);
+      assert.ok(!specialPairs.has([a, b].sort().join()), 'special pair offered for ' + target);
+      assert.strictEqual(PK.fusePair(b, a), target);
+      // two different arcana must give the result's arcana in the chart (upper triangle)
+      const i = Math.min(idx(a), idx(b)), j = Math.max(idx(a), idx(b));
+      if (i !== j) assert.strictEqual(data.chart.table[i][j], data.personas[target].r);
+      else assert.strictEqual(data.personas[a].r, data.personas[target].r);
+    }
+  }
+  assert.ok(total > 19000, 'two-Persona recipes: ' + total);
+  // a result equal to an ingredient moves up to the next Persona of that arcana
+  assert.strictEqual(PK.fusePair(pid('Ares'), pid('Gurr')), pid('Triglav'));
+  assert.strictEqual(PK.fusePair(pid('Rangda'), pid('Barong')), pid('Shiva'));
+  const t = PK.recipes(pid('Pixie'), { triple: true });
+  assert.ok(t.triples.every((x) => new Set(x).size === 3 && !x.includes(pid('Pixie'))));
+  const ranked = PK.rank([[pid('Pixie'), pid('Izanagi')], [pid('Alice'), pid('Belial')]], new Set([pid('Alice'), pid('Belial')]));
+  assert.deepStrictEqual(ranked.map((x) => x.missing), [0, 2]);
+});
+
+// ---------------------------------------------------------------- planner and bestiary
+const P4GPlanner = require('../app/src/main/assets/www/p4g-planner.js');
+const P4GShadows = require('../app/src/main/assets/www/p4g-shadows.js');
+function shadowKit() {
+  const w = global.window || (global.window = {});
+  require('../app/src/main/assets/www/shadow-data.js');
+  return P4GShadows.create(w.P4G_SHADOW_DATA);
+}
+/** Replays a route step by step against the fusion and inheritance rules. */
+function checkRoute(kit, request, result) {
+  const { PK, PL, data } = kit;
+  const built = [];
+  result.steps.forEach((s, i) => {
+    let state;
+    if (s.type === 'get') {
+      if (s.src === 'new') {
+        assert.ok(request.allowNew && s.id !== request.target);
+        state = { id: s.id, level: PK.base(s.id).lvl, skills: PK.defaults(s.id).skills.filter(Boolean) };
+      } else {
+        assert.ok(request.owned.includes(s.own) && s.own.id === s.id);
+        state = { id: s.id, level: s.own.level, skills: s.own.skills.filter(Boolean) };
+      }
+      state.count = state.skills.length;
+    } else if (s.type === 'level') {
+      const from = built[s.from];
+      assert.ok(s.from < i && from.id === s.id && s.level > from.level && s.level <= 99);
+      const gained = data.personas[s.id].k.filter((k) => k[1] > from.level && k[1] <= s.level).map((k) => k[0]);
+      s.learn.forEach((x) => assert.ok(gained.includes(x), 'learned by that level'));
+      const skills = [...new Set(from.skills.concat(gained))];
+      while (skills.length > 8) skills.splice(Math.max(0, skills.findIndex((x) => !request.skills.includes(x))), 1);
+      state = { id: s.id, level: s.level, skills, count: Math.min(8, from.count + gained.length) };
+    } else {
+      const parts = s.from.map((f) => { assert.ok(f < i); return built[f]; });
+      const ids = parts.map((p) => p.id), key = ids.slice().sort((a, b) => a - b).join();
+      assert.strictEqual(new Set(ids).size, ids.length);
+      assert.ok(!ids.includes(s.id));
+      if (data.special[s.id]) assert.strictEqual(key, data.special[s.id].slice().sort((a, b) => a - b).join());
+      else if (ids.length === 2) assert.strictEqual(PK.fusePair(ids[0], ids[1]), s.id);
+      else {
+        assert.strictEqual(s.id, request.target, 'three-Persona fusion only as the last step');
+        assert.ok(PK.recipes(s.id, { triple: true }).triples.some((t) => t.slice().sort((a, b) => a - b).join() === key));
+      }
+      if (request.maxLevel) assert.ok(PK.base(s.id).lvl <= request.maxLevel);
+      const pool = [...new Set(parts.flatMap((p) => p.skills))];
+      assert.strictEqual(s.distinct, Math.max(pool.length, ...parts.map((p) => p.count)));
+      assert.strictEqual(s.slots, P4GPlanner.slotsFor(s.distinct));
+      assert.ok(s.inherit.length <= s.slots);
+      s.inherit.forEach((x) => assert.ok(pool.includes(x) && PL.canInherit(s.id, x), 'inheritable and carried'));
+      const d = data.personas[s.id];
+      const innate = d.k.filter((k) => k[1] <= d.l).map((k) => k[0]);
+      const eligible = pool.filter((x) => !innate.includes(x) && PL.canInherit(s.id, x)).length;
+      state = { id: s.id, level: d.l, skills: [...new Set(innate.concat(s.inherit))], count: Math.min(8, innate.length + Math.min(s.slots, eligible)) };
+    }
+    built.push(state);
+  });
+  const end = built[built.length - 1];
+  assert.strictEqual(end.id, request.target);
+  request.skills.forEach((x) => assert.ok(end.skills.includes(x), 'final Persona holds ' + x));
+}
+function plannerKit() {
+  const kit = personaKit();
+  const PL = P4GPlanner.create(kit.data, kit.PK);
+  const own = (name, level) => { const id = kit.pid(name), d = kit.PK.defaults(id, level); return { id, level: d.level, skills: d.skills, src: 'slot' }; };
+  const owned = ['Izanagi', 'Pixie', 'Apsaras', 'Forneus', 'Angel', 'Slime', 'Orobas', 'Senri', 'Eligor'].map((n) => own(n));
+  return Object.assign(kit, { PL, own, owned });
+}
+
+test('inherit slots follow the thresholds', () => {
+  assert.deepStrictEqual([0, 1, 5, 6, 8, 9, 11, 12, 23, 24, 40].map(P4GPlanner.slotsFor), [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+});
+
+test('planner refuses skills the target can never hold', () => {
+  const { PL, pid, sid, owned } = plannerKit();
+  const r = PL.plan({ target: pid('Jack Frost'), skills: [sid('Agi'), sid('Debilitate'), sid('Bufu')], owned, allowNew: true });
+  assert.strictEqual(r.status, 'blocked');
+  assert.deepStrictEqual(r.blocked, [{ skill: sid('Agi'), why: 'element' }, { skill: sid('Debilitate'), why: 'exclusive' }]);
+});
+
+test('planner reports an owned match and a level limit', () => {
+  const { PL, pid, sid, owned } = plannerKit();
+  assert.strictEqual(PL.plan({ target: pid('Pixie'), skills: [sid('Dia')], owned }).status, 'owned');
+  const r = PL.plan({ target: pid('Yoshitsune'), skills: [sid('Apt Pupil')], owned, allowNew: true, maxLevel: 20 });
+  assert.deepStrictEqual([r.status, r.level], ['none', 75]);
+});
+
+test('planner routes obey the fusion and inheritance rules', () => {
+  const kit = plannerKit();
+  const { PL, pid, sid, owned } = kit;
+  const requests = [
+    { target: pid('Pixie'), skills: [sid('Absorb Physical'), sid('Mind Charge')], allowNew: true, maxLevel: 0 },
+    { target: pid('Yoshitsune'), skills: ['Brave Blade', 'Power Charge', 'Apt Pupil', 'Null Wind'].map(sid), allowNew: true, maxLevel: 99 },
+    { target: pid('Lucifer'), skills: ['Megidolaon', 'Mediarahan', 'Victory Cry', 'Mind Charge', 'Salvation', 'Spell Master'].map(sid), allowNew: true, maxLevel: 99 },
+  ];
+  for (const q of requests) {
+    q.owned = owned;
+    const r = PL.plan(q);
+    assert.strictEqual(r.status, 'ok', JSON.stringify(q.skills));
+    checkRoute(kit, q, r);
+  }
+});
+
+test('planner can work from owned Personas only', () => {
+  const kit = plannerKit();
+  const { PL, PK, pid, own } = kit;
+  const owned = [own('Izanagi'), own('Pixie'), own('Apsaras'), own('Forneus'), own('Angel'), own('Slime')];
+  let checked = 0;
+  for (const target of PK.targets()) {
+    // every skill the first two owned Personas start with, one at a time
+    for (const skill of owned[0].skills.concat(owned[1].skills).filter(Boolean)) {
+      if (PL.blocker(target, skill, owned) || PL.learnLevel(target, skill) != null || PK.base(target).lvl > 15) continue;
+      const q = { target, skills: [skill], owned, allowNew: false, maxLevel: 0 };
+      const r = PL.plan(q);
+      if (r.status !== 'ok') continue;
+      assert.ok(r.steps.every((s) => s.src !== 'new'));
+      checkRoute(kit, q, r); checked++;
+    }
+  }
+  assert.ok(checked > 20, 'routes checked: ' + checked);
+});
+
+test('bestiary data and filters', () => {
+  const SH = shadowKit();
+  assert.strictEqual(SH.all.length, 266);
+  assert.strictEqual(SH.dungeons.length, 10);
+  assert.ok(SH.all.every((e) => /^[w\-snrd]{8}$/.test(e.x) && e.g.length && Array.isArray(e.k)));
+  SH.dungeons.forEach((d, i) => assert.ok(SH.find({ dungeon: i }).length > 0, d));
+  const castle = SH.find({ dungeon: 0, weakTo: 1 });
+  assert.ok(castle.length && castle.every((e) => e.x[1] === 'w' && e.w.includes("Yukiko's Castle")));
+  assert.deepStrictEqual(SH.find({ query: 'hablerie lying' }).map((e) => e.n), ['Lying Hablerie', 'Lying Hablerie A']);
+  const found = SH.drops('iolite');
+  assert.ok(found.length === 1 && found[0].sources.every((s, i, a) => !i || a[i - 1].odds >= s.odds));
+});
+
+test('bestiary summary, advice and team threats', () => {
+  const SH = shadowKit();
+  const mk = (x, t) => ({ x, t });
+  const list = [mk('-w--r---', [1, 3]), mk('-w--n---', [1]), mk('--w-d---', [])];
+  const sum = SH.summary(list);
+  assert.deepStrictEqual([sum[1].weak, sum[1].attackers, sum[4].block, sum[4].back], [2, 2, 3, 2]);
+  const adv = SH.advice(list);
+  assert.deepStrictEqual([adv.best.map((r) => r.i), adv.risky.map((r) => r.i)], [[1, 2], [4]]);
+  const team = [{ who: 'A', codes: '-w------'.split('') }, { who: 'B', codes: '---w----'.split('') }, { who: 'C', codes: null }];
+  assert.deepStrictEqual(SH.threats(list, team), [{ i: 1, attackers: 2, weak: ['A'] }, { i: 3, attackers: 1, weak: ['B'] }]);
+});
+
+test('planner ignores unknown and duplicated skills of an edited save', () => {
+  const kit = plannerKit();
+  const { PL, pid, sid } = kit;
+  const bare = (name, level, skills) => ({ id: pid(name), level, skills, src: 'slot' });
+  const junk = [60000, 61000, 62000, 63000, 64000, 65535];
+  const owned = [bare('Jack Frost', 255, [sid('Dia'), sid('Dia')].concat(junk)), bare('Orobas', 0, junk.concat(sid('Dia')))];
+  const r = PL.plan({ target: pid('Pixie'), skills: [sid('Dia')], owned, allowNew: false });
+  assert.strictEqual(r.status, 'ok');
+  const fusion = r.steps[r.steps.length - 1];
+  assert.deepStrictEqual([fusion.distinct, fusion.slots], [1, 1]);
+  r.steps.filter((s) => s.type === 'get').forEach((s) => assert.ok(s.level >= 1 && s.level <= 99));
+});
+
+test('planner never lists a special-fusion Persona as something to go and find', () => {
+  const kit = plannerKit();
+  const { PL, data, pid, sid, owned } = kit;
+  const q = { target: pid('Lucifer'), skills: ['Megidolaon', 'Mind Charge'].map(sid), owned, allowNew: true, maxLevel: 0 };
+  const r = PL.plan(q);
+  assert.strictEqual(r.status, 'ok');
+  assert.ok(r.steps.every((s) => s.src !== 'new' || !data.special[s.id]));
+  checkRoute(kit, q, r);
+});
+
+test('only real fusion Personas count for the Compendium', () => {
+  const { PK, data, full, pid } = personaKit();
+  const ids = PK.registrable();
+  assert.strictEqual(ids.length, 205);
+  assert.ok(ids.every((id, i) => id <= P4G.COMPENDIUM_COUNT && (!i || ids[i - 1] < id) && !data.personas[id].p));
+  assert.ok(ids.includes(pid('Izanagi')) && ids.includes(249) && !ids.includes(206));
+  for (const name of ['02B', '0D6', 'Jiraiya']) assert.ok(!ids.includes(full.personae.indexOf(name)), name);
+});
+
+const P4GDex = require('../app/src/main/assets/www/p4g-dex.js');
+function dexKit() {
+  const kit = personaKit();
+  const DEX = P4GDex.create(kit.data, kit.full);
+  const sid = (n) => { const i = kit.full.allSkills.indexOf(n); assert.ok(i > 0, n); return i; };
+  return Object.assign(kit, { DEX, sid, names: (ids) => ids.map((id) => kit.full.personae[id]) });
+}
+
+test('encyclopedia lists each Persona once and combines its filters', () => {
+  const { DEX, data, pid, sid, names } = dexKit();
+  const all = DEX.list();
+  assert.strictEqual(all.length, DEX.ids.length);
+  assert.strictEqual(new Set(all).size, all.length);
+  assert.ok(all.every((id) => !data.personas[id].a));
+  assert.strictEqual(data.personas[all[0]].r, 'Fool');
+  assert.deepStrictEqual(names(DEX.list({ query: '  frost JACK ' })), ['Jack Frost']);
+  assert.deepStrictEqual(DEX.list({ query: 'zzzz' }), []);
+
+  const fool = DEX.list({ arcana: 'Fool', sort: 'level' });
+  assert.ok(fool.length > 3 && fool.every((id) => data.personas[id].r === 'Fool'));
+  assert.ok(DEX.arcana.every((a) => DEX.list({ arcana: a }).length));
+  assert.strictEqual(DEX.arcana.reduce((n, a) => n + DEX.list({ arcana: a }).length, 0), all.length);
+
+  const guards = DEX.list({ guard: 1 }); // Fire
+  assert.ok(guards.length && guards.every((id) => 'snrd'.includes(data.personas[id].x[1])));
+  const mine = DEX.list({ only: new Set([pid('Izanagi'), pid('Pixie'), 60000]), arcana: 'Fool' });
+  assert.deepStrictEqual(names(mine), ['Izanagi']);
+
+  // evolved party Personas have no level and go last
+  const byLevel = DEX.list({ sort: 'level' });
+  assert.strictEqual(data.personas[byLevel[byLevel.length - 1]].l, undefined);
+  const levels = byLevel.map((id) => data.personas[id].l).filter((l) => l != null);
+  assert.deepStrictEqual(levels, levels.slice().sort((a, b) => a - b));
+  const byName = names(DEX.list({ sort: 'name' }));
+  assert.deepStrictEqual(byName, byName.slice().sort((a, b) => a.localeCompare(b)));
+});
+
+test('encyclopedia finds who learns a skill, soonest first, and what cannot be inherited', () => {
+  const { DEX, data, pid, sid } = dexKit();
+  const dia = sid('Dia');
+  const hit = DEX.list({ skill: dia, sort: 'learned' });
+  assert.ok(hit.includes(pid('Pixie')));
+  const when = hit.map((id) => DEX.learns(id, dia));
+  assert.ok(when.every((l) => l != null && l < 100));
+  assert.deepStrictEqual(when, when.slice().sort((a, b) => a - b));
+  assert.strictEqual(DEX.learns(pid('Izanagi'), sid('Dia')), null);
+  assert.strictEqual(DEX.learns(pid('Izanagi'), sid('Zio')), 0);
+  assert.ok(DEX.ids.every((id) => DEX.skills(id).every((k) => k.level < 100)));
+  assert.deepStrictEqual(DEX.forbidden(pid('Izanagi')), ['win']); // an electric Persona never inherits wind
+  const evolved = DEX.ids.find((id) => data.personas[id].l == null);
+  assert.deepStrictEqual(DEX.skills(evolved), []);
+  assert.strictEqual(DEX.forbidden(evolved), null);
+});
+
+test('stat chart geometry stays inside its frame', () => {
+  assert.strictEqual(P4GDex.scaleFor([0, 0, 0, 0, 0]), 20);
+  assert.strictEqual(P4GDex.scaleFor([21, 3, 4, 5, 6]), 30);
+  assert.strictEqual(P4GDex.scaleFor([99, 3, 4, 5, 6]), 100);
+  assert.strictEqual(P4GDex.scaleFor([255, 3, 4, 5, 6]), 260);
+  assert.deepStrictEqual(P4GDex.point(0, 5, 50, 100, 100), [100, 50]);
+  assert.strictEqual(P4GDex.polygon([0, 0, 0, 0, 0], 20, 50, 10, 10), Array(5).fill('10,10').join(' '));
+  assert.strictEqual(P4GDex.polygon([40, 20, 20, 20, 20], 20, 50, 100, 100).split(' ')[0], '100,50'); // clamped
+});
+
+const P4GGuide = require('../app/src/main/assets/www/p4g-guide.js');
+function guideKit() {
+  const kit = personaKit();
+  const cat = P4G.buildCatalog(kit.full);
+  const G = P4GGuide.create(kit.data, kit.PK, kit.full, cat);
+  const info = {}; new Function('window', fs.readFileSync(path.join(__dirname, '../app/src/main/assets/www/skill-info.js'), 'utf8'))(info);
+  const blank = () => {
+    const s = P4G.parse(new Uint8Array(30000));
+    s.mcLevel = 99;
+    return s;
+  };
+  const per = (name, skills) => Object.assign(P4G.newPersona(kit.pid(name)), { level: 50, skills: (skills || []).map(kit.sid).concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8) });
+  return Object.assign(kit, { G, cat, blank, per, info: info.P4G_SKILL_INFO });
+}
+
+test('social link ids used for unlocks match the catalog arcana', () => {
+  const { cat, data, full } = guideKit();
+  const used = Object.values(P4GGuide.LINKS).flat();
+  assert.strictEqual(new Set(used).size, used.length);
+  for (const [arcana, ids] of Object.entries(P4GGuide.LINKS)) {
+    for (const id of ids) assert.ok(cat.socialLinkIDs.some((l) => l.id === id), arcana + ' ' + id);
+  }
+  for (const text of Object.values(data.unlock)) {
+    const m = /^(\w+) Rank 10$/.exec(text);
+    if (m) assert.ok(P4GGuide.LINKS[m[1]], text); else assert.strictEqual(text, 'Clear True Ending');
+  }
+  const named = (id) => cat.socialLinkIDs.find((l) => l.id === id).name;
+  assert.deepStrictEqual(['Magician', 'Devil', 'Tower', 'Temperance', 'Star', 'Judgement'].map((a) => named(P4GGuide.LINKS[a][0])),
+    ['Yosuke', 'Sayoko', 'Shu', 'Eri', 'Teddie', 'The Seekers of Truth']);
+});
+
+test('unlock state follows the social links in the save', () => {
+  const { G, blank, pid } = guideKit();
+  const s = blank();
+  assert.strictEqual(G.unlockState(s, pid('Pixie')), null);
+  assert.deepStrictEqual([G.unlockState(s, pid('Loki')).open, G.unlockState(s, pid('Loki')).have], [false, 0]);
+  s.socialLinks = [{ id: 1, level: 10 }, { id: 4, level: 7 }];
+  assert.strictEqual(G.unlockState(s, pid('Loki')).open, true);
+  assert.deepStrictEqual([G.unlockState(s, pid('Ishtar')).open, G.unlockState(s, pid('Ishtar')).have], [false, 7]);
+  assert.strictEqual(G.unlockState(s, pid('Izanagi-no-Okami')).open, null);
+  const list = G.locks(s);
+  assert.strictEqual(list.length, 24);
+  assert.deepStrictEqual([list[0].id, list[0].open, list[0].registered], [pid('Loki'), true, false]);
+  assert.strictEqual(list[1].id, pid('Ishtar'));
+  assert.strictEqual(list[list.length - 1].open, null);
+});
+
+test('ready list only offers new Personas that the owned ones really make', () => {
+  const { G, PK, blank, per, pid } = guideKit();
+  const s = blank();
+  assert.deepStrictEqual(G.ready(s, { triple: true }), []);
+  s.mcSlots[0] = per('Jack Frost'); s.mcSlots[1] = per('Orobas');
+  const two = G.ready(s);
+  const pixie = two.find((x) => x.id === pid('Pixie'));
+  assert.ok(pixie && PK.fusePair(...pixie.from) === pixie.id);
+  assert.deepStrictEqual(pixie.from.slice().sort(), [pid('Jack Frost'), pid('Orobas')].sort());
+  // once it is held it is no longer news
+  s.compendium.push(per('Pixie'));
+  assert.ok(!G.ready(s).some((x) => x.id === pid('Pixie')));
+
+  ['Apsaras', 'Forneus', 'Slime', 'Eligor', 'Angel', 'Sandman'].forEach((n) => s.compendium.push(per(n)));
+  s.mcLevel = 5;
+  const all = G.ready(s, { triple: true });
+  const held = G.holdings(s);
+  assert.strictEqual(new Set(all.map((x) => x.id)).size, all.length);
+  assert.ok(all.length > G.ready(s).length - 1);
+  for (const x of all) {
+    assert.ok(!held.has(x.id) && x.from.every((i) => held.has(i)) && new Set(x.from).size === x.from.length);
+    const recipes = PK.recipes(x.id, { triple: true });
+    const key = (l) => l.slice().sort((a, b) => a - b).join();
+    assert.ok([recipes.special || []].concat(recipes.pairs, recipes.triples).some((r) => key(r) === key(x.from)));
+    assert.strictEqual(x.tooHigh, x.level > 5);
+  }
+  const flags = all.map((x) => (x.tooHigh || (x.unlock && x.unlock.open === false) ? 1 : 0));
+  assert.deepStrictEqual(flags, flags.slice().sort());
+});
+
+test('party advice prefers hitting weaknesses and avoiding its own', () => {
+  const { G, PK, blank, per } = guideKit();
+  const s = blank();
+  const shadow = (x, t) => ({ x, t });
+  const fireWeak = [shadow('-w------', [4]), shadow('-w------', [4])]; // weak to fire, attack with wind
+  assert.deepStrictEqual(G.advise(s, fireWeak), []);
+  s.mcSlots[0] = per('Izanagi', ['Zio']); s.mcSlots[3] = per('Pixie', ['Agi']);
+  s.memberPersona[1] = per('Jiraiya', ['Garu']);          // weak to electricity, guards wind
+  s.memberPersona[2] = per('Tomoe', ['Bufu']);
+  s.memberPersona[3] = per('Konohana Sakuya', ['Agi']);
+  s.memberPersona[4] = per('Himiko', []);                  // Rise never fights
+  s.memberPersona[5] = per('Take-Mikazuchi', ['Zio']);
+  assert.deepStrictEqual(G.fighters(s), [1, 2, 3, 5]);
+  const top = G.advise(s, fireWeak);
+  assert.strictEqual(top.length, 3);
+  assert.strictEqual(new Set(top.map((r) => r.members.join())).size, 3);
+  assert.ok(top[0].covered === 2 && (top[0].members.includes(3) || top[0].slot === 3));
+  assert.deepStrictEqual(top[0].elements, [1]);
+  assert.ok(top.every((r) => r.members.length === 3 && !r.members.includes(4)));
+  assert.ok(top[0].score >= top[1].score && top[1].score >= top[2].score);
+  for (const r of top) {
+    for (const k of r.risks) {
+      const p = k.member ? s.memberPersona[k.member] : s.mcSlots[r.slot];
+      assert.strictEqual(PK.affinities(p.id, p.skills)[k.element].code, 'w');
+    }
+  }
+  const only = G.advise(s, fireWeak, { members: [1, 2] });
+  assert.deepStrictEqual(only.map((r) => r.members), [[1, 2]]);
+  assert.deepStrictEqual(G.advise(s, fireWeak, { members: [] }).map((r) => r.members), [[]]);
+  assert.deepStrictEqual(G.advise(s, []), []);
+});
+
+test('skill cards map items to skills and to the Persona they come from', () => {
+  const { G, blank, per, info, pid, sid } = guideKit();
+  const s = blank();
+  s.inventory[1537] = 3; s.mcSlots[0] = per('Ukobach');
+  const list = G.cards(s, info);
+  assert.strictEqual(list.length, 252);
+  assert.strictEqual(list.filter((c) => !c.skill).map((c) => c.name).join(), 'Prayala');
+  const agi = list.find((c) => c.name === 'Agi');
+  assert.deepStrictEqual([agi.item, agi.skill, agi.count, agi.sourceId, agi.haveSource], [1537, sid('Agi'), 3, pid('Ukobach'), true]);
+  assert.ok(list.filter((c) => c.source && !c.sourceId).length === 0, JSON.stringify(list.filter((c) => c.source && !c.sourceId).map((c) => c.source)));
+});
+
+const P4GSchedule = require('../app/src/main/assets/www/p4g-schedule.js');
+const slinks = require('../app/src/main/assets/www/slink-data.js');
+function scheduleKit() {
+  const kit = guideKit();
+  const SCHED = P4GSchedule.create(slinks, kit.data.personas, kit.full, kit.cat, P4GGuide.LINKS);
+  const withLinks = (...records) => Object.assign(kit.blank(), { socialLinks: records.map(([id, level]) => ({ id, level, progress: 0, flag: 0 })) });
+  const keys = (list) => list.map((s) => s.key);
+  return Object.assign(kit, { SCHED, withLinks, keys });
+}
+
+test('social link data covers the save catalog and matches its arcana', () => {
+  const { cat, SCHED } = scheduleKit();
+  const ids = Object.values(slinks.links).flatMap((l) => l.ids);
+  assert.strictEqual(new Set(ids).size, ids.length);
+  assert.deepStrictEqual(ids.slice().sort((a, b) => a - b), cat.socialLinkIDs.map((l) => l.id).filter((id) => id).sort((a, b) => a - b));
+  for (const [key, link] of Object.entries(slinks.links)) {
+    for (const id of link.ids) {
+      // "Fellow Athletes (Kou)" names the person in brackets, "Rise (GF)" before them
+      const name = cat.socialLinkIDs.find((l) => l.id === id).name;
+      const club = /^Fellow Athletes \((\w+)\)$/.exec(name);
+      const person = club ? club[1] : name.replace(/ \(.*\)$/, '').replace(/^The /, '');
+      assert.ok(link.name.includes(person), key + ': ' + name + ' / ' + link.name);
+    }
+    assert.ok(SCHED.status(scheduleKit().blank(), key).race, key);
+    assert.deepStrictEqual([...new Set(link.ranks.map((r) => r.n))], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], key);
+    assert.ok(link.story || link.byRank || link.when.every(([time, days]) => P4GSchedule.TIMES.includes(time) && days.length), key);
+  }
+});
+
+test('schedule groups links by weekday, time, rank and club', () => {
+  const { SCHED, withLinks, keys, per } = scheduleKit();
+  // Yosuke rank 3, Yukiko (girlfriend) maxed, basketball started, Adachi rank 2
+  const save = withLinks([7, 3], [6, 10], [16, 1], [31, 2]);
+  const monday = SCHED.today(save, { day: 0, time: 'day' });
+  assert.ok(keys(monday.now).includes('magician'));
+  assert.ok(keys(monday.now).includes('jester') === false, 'rank 3 of Adachi is a night event');
+  assert.ok(keys(SCHED.today(save, { day: 0, time: 'night' }).now).includes('jester'));
+  assert.ok(keys(monday.other).includes('strength-basketball'));
+  assert.ok(keys(monday.closed).includes('strength-soccer'));
+  assert.deepStrictEqual(keys(monday.done), ['priestess']);
+  assert.ok(keys(monday.story).includes('fool'));
+  assert.ok(keys(monday.fresh).includes('hanged'));
+  assert.ok(keys(monday.rain).includes('tower'), 'a night link the source also lists for rainy days');
+  const all = Object.values(monday).flat().length;
+  assert.strictEqual(all, Object.keys(slinks.links).length);
+  assert.ok(keys(SCHED.today(save, { day: 1, time: 'day' }).now).includes('strength-basketball'));
+  // after rank 6 Adachi follows the story
+  assert.ok(keys(SCHED.today(withLinks([31, 6]), { day: 0, time: 'day' }).story).includes('jester'));
+  // a Persona of the same arcana among the protagonist's is reported
+  const held = withLinks([7, 3]);
+  held.mcSlots[0] = per('Izanagi'); // Fool
+  assert.deepStrictEqual(SCHED.status(held, 'fool').matching, [held.mcSlots[0].id]);
+  assert.deepStrictEqual(SCHED.status(held, 'magician').matching, []);
+});
+
+test('next rank answers follow the route of the save', () => {
+  const { SCHED, withLinks, per, pid, sid } = scheduleKit();
+  assert.strictEqual(SCHED.status(withLinks([5, 4]), 'priestess').next, 5);
+  assert.strictEqual(SCHED.status(withLinks([6, 10]), 'priestess').next, 0);
+  assert.strictEqual(SCHED.status(withLinks([6, 9]), 'priestess').romance, true);
+  const routes = (key, rank, romance) => SCHED.lesson(key, rank, romance).flatMap((p) => p.choices.flatMap((c) => [c.route].concat(c.answers.map((a) => a.route))));
+  for (const [key, link] of Object.entries(slinks.links)) {
+    for (let n = 1; n <= 10; n++) {
+      assert.ok(SCHED.lesson(key, n, false).length, key + ' ' + n);
+      assert.ok(SCHED.lesson(key, n, true).length, 'romance ' + key + ' ' + n);
+      assert.ok(!routes(key, n, true).includes('friendship'), key + ' ' + n);
+    }
+  }
+  assert.ok(routes('priestess', 10, false).includes('friendship'));
+  // harmful answers are listed last
+  const bad = SCHED.lesson('moon', 3, false).flatMap((p) => p.choices).find((c) => c.answers.some((a) => a.effect === 'reverse'));
+  assert.strictEqual(bad.answers[bad.answers.length - 1].effect, 'reverse');
+  // Margaret asks for a Persona with a skill
+  const save = withLinks([20, 1]);
+  const req = SCHED.lesson('empress', 2, false)[0].req;
+  assert.deepStrictEqual(SCHED.request(save, req), { persona: pid('Ippon-Datara'), skill: sid('Sukukaja'), state: 'missing' });
+  save.mcSlots[0] = per('Ippon-Datara');
+  assert.strictEqual(SCHED.request(save, req).state, 'skill');
+  save.mcSlots[0] = per('Ippon-Datara', ['Sukukaja']);
+  assert.strictEqual(SCHED.request(save, req).state, 'ready');
+  for (let n = 2; n <= 10; n++) assert.ok(SCHED.request(save, SCHED.lesson('empress', n, false)[0].req), 'Margaret rank ' + n);
+  assert.strictEqual(SCHED.request(save, 'Expression 2 (Eloquent).'), null);
 });

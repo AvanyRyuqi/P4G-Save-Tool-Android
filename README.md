@@ -11,7 +11,7 @@ Edit file save **Persona 4 Golden** (`.bin`, hasil dump dari PS Vita) langsung d
 | Inventory | Semua kategori item (Weapons, Armor, Accessories, Consumables, Materials, Skill Cards, Books, Veggies, Minerals, Social Link, Shelf, Costumes, Bugs, Fish) dengan jumlah per item |
 | Social | Tambah/hapus social link, level, progress (maks. 23) |
 | Compendium | Tambah/hapus persona, edit level/stat/XP/skill |
-| Lainnya | Day, Phase, Next Day, Next Phase, nama protagonist |
+| Beranda | Ringkasan save, tombol semua alat, Day, Phase, Next Day, Next Phase, nama protagonist |
 
 Tambahan di versi Android: **pilihan bahasa Indonesia / English** (menu ⋮ ▸ Bahasa / Language, tersimpan di perangkat), pencarian di semua daftar pilihan, buka/simpan lewat file picker sistem, **cadangan otomatis** file asli sebelum ditimpa
 (`Android/data/app.p4gsavetool/files/backups/`), dan konfirmasi saat keluar bila ada perubahan belum disimpan.
@@ -23,6 +23,99 @@ yang sudah terpasang) membuka detail: sumber Skill Card dan daftar Persona yang 
 Data tersimpan offline di `skill-info.js`, dibuat dari [aqiu384/megaten-fusion-tool](https://github.com/aqiu384/megaten-fusion-tool)
 (Unlicense) dengan `python tools/gen_skill_info.py <folder-clone>`. Teks efek berbahasa Inggris seperti data game lainnya.
 "Syarat khusus (kode)" adalah kode asli dari sumber untuk skill anggota party yang tidak didapat lewat level biasa.
+
+## Tema
+
+Tampilan bawaan **TV Kuning**: desain sendiri bergaya siaran TV tengah malam, tanpa aset dari game. Pilihan lain di
+**⋮ ▸ Tampilan & pengaturan**: Tengah Malam, Klasik gelap, Klasik terang, atau ikuti sistem. Gaya tema ada di
+`assets/www/theme.css`.
+
+## Beranda, Ensiklopedia, dan grafik stat
+
+* **Beranda** (tab pertama, terbuka setelah memuat save): nama, level, hari, Yen, lima social stat, kemajuan Compendium,
+  social link, dan slot Persona, hasil cek kesehatan save, tombol ke semua alat, tim sekarang beserta kelemahannya
+  (ketuk untuk membuka di Stats), serta tanggal dan nama protagonist (dulu di tab **Lainnya**).
+* **Ensiklopedia Persona** (Beranda atau **⋮ ▸ Alat lanjutan**): cari nama, saring per Arcana, skill yang dipelajari,
+  elemen yang ditahan, atau hanya yang dimiliki. Tiap Persona menampilkan stat dasar, elemen, skill per level, jenis
+  skill yang tidak bisa diwarisi, serta tombol ke resep fusion dan perakit skill. Hanya membaca save. Persona party
+  tahap 2 dan 3 hanya punya data arcana dan elemen.
+* **Grafik stat** ST/MA/DE/AG/LU di editor Persona ikut berubah saat angka diubah. Skalanya mengikuti stat tertinggi.
+* Social link tampil sebagai bar 10 tingkat; Compendium menampilkan Arcana dan jumlah terdaftar.
+
+## Pemandu main
+
+Ada di **Beranda** dan **⋮ ▸ Alat lanjutan**. Semuanya hanya membaca save, kecuali tombol **Pakai tim ini**.
+
+* **Bisa difusi sekarang**: Persona yang belum dimiliki tetapi bisa dibuat dari slot dan Compendium, lengkap dengan
+  bahannya. Fusion 3 Persona bisa dicek juga (lebih lama).
+* **Gembok Persona**: 24 Persona bersyarat dicocokkan dengan rank Social Link di save. Peringatan yang sama muncul di
+  fusion, perakit, dan ensiklopedia. Syarat tamat cerita tidak bisa dicek. Pasangan Social Link per Arcana disusun di
+  `p4g-guide.js` dan belum dicocokkan dengan game.
+* **Saran tim**: pilih dungeon, aplikasi memberi 3 susunan party. Skor = persentase Shadow yang kelemahannya bisa
+  diserang, dikurangi anggota yang lemah terhadap serangan musuh, ditambah yang tahan. Hanya skill Persona yang
+  dihitung. **Pakai tim ini** mengganti party di save setelah konfirmasi; pilih hanya anggota yang sudah bergabung.
+* **Duel Persona**: 2 atau 3 Persona berdampingan (grafik stat, elemen, skill), dari save atau data dasar.
+* **Buku Skill Card**: 252 kartu, mana yang ada di inventory, dan Persona sumbernya.
+* **Galeri save** (Android): daftar slot hasil pindai folder tampil sebagai kartu berisi nama, level, hari, Yen, dan
+  Compendium. Isi dibaca untuk 40 file terbaru.
+
+## Jadwal Social Link
+
+Di **Beranda** dan **⋮ ▸ Alat lanjutan**. Pilih hari dan siang/malam di game: daftar yang bisa ditemui, rank berikutnya,
+jawaban beserta poinnya, syarat Persona untuk Margaret, dan tanda kalau protagonist membawa Persona dengan Arcana yang
+sama. Hanya membaca save.
+
+* Waktu diisi dari save. Hari dipilih sendiri, karena cara game menyimpan tanggal belum dipastikan.
+* Libur, ujian, kejadian cerita, dan syarat rank tidak diperhitungkan. Jadwal belum dicocokkan dengan game.
+* Link yang oleh sumber disebut "day and night on rainy days" tampil di kelompok **Kalau hujan** bila hari atau waktunya
+  di luar jadwal biasa.
+* Teks jadwal dan jawaban berbahasa Inggris, diadaptasi dari [Megami Tensei Wiki](https://megamitensei.fandom.com)
+  lewat [imcrazytwkr/persona-guide](https://github.com/imcrazytwkr/persona-guide). File `slink-data.js` berlisensi
+  **CC BY-SA 3.0**, terpisah dari lisensi MIT: lihat [LICENSE-slink-data.md](LICENSE-slink-data.md). Dibuat ulang dengan
+  `python3 -I tools/gen_slink_data.py <folder-clone>`.
+
+## Data Persona, elemen, dan fusion
+
+* **Persona baru langsung lengkap**: memilih Persona di slot kosong mengisi level dasar, XP, stat, dan skill bawaan.
+  Di slot yang sudah terisi, aplikasi bertanya dulu. Tombol **Isi bawaan** mengisi ulang pada level pilihanmu
+  (skill = yang dipelajari sampai level itu, 8 terakhir; stat tetap stat dasar). Compendium **+ Tambah** dan **Isi semua**
+  memakai data yang sama. Persona party tahap 2 dan 3 tidak punya data bawaan di sumber, jadi nilainya tidak diubah.
+  **Isi semua** dan target Compendium hanya menghitung 205 Persona yang ada di tabel fusion (tanpa Persona party,
+  ID kosong, dan Persona musuh).
+* **Elemen**: editor Persona menampilkan lemah/tahan 8 elemen, termasuk efek skill Resist/Null/Repel/Absorb.
+  **⋮ ▸ Alat lanjutan ▸ Tim & elemen** membandingkan protagonist dan 3 anggota party aktif. Accessory tidak dihitung.
+* **Kalkulator fusion** (**⋮ ▸ Alat lanjutan**, atau tombol **Resep fusion** di editor): resep 2 Persona, 3 Persona, dan
+  resep khusus untuk Persona target, diurutkan dari bahan yang paling banyak sudah kamu miliki (slot atau Compendium).
+  Hanya membaca save. Aplikasi tidak memeriksa syarat buka (Social Link dll.), hanya menampilkannya.
+
+Data tersimpan offline di `persona-data.js`, dibuat dari [aqiu384/megaten-fusion-tool](https://github.com/aqiu384/megaten-fusion-tool)
+(Unlicense) dengan `python tools/gen_persona_data.py <folder-clone>`. Aturan fusion diport ke `p4g-persona.js` dari alat yang
+sama, dengan dua koreksi: hasil fusion tidak pernah sama dengan salah satu bahannya, dan pasangan resep khusus hanya
+menghasilkan Persona khusus itu. Satu salah ketik di tabel arcana sumber (Empress × Lovers) juga dibetulkan.
+Hasil belum dicocokkan satu per satu dengan game aslinya.
+
+## Buku Bayangan, perakit Persona, dan Kartu Siaran
+
+Semuanya ada di **Beranda** dan **⋮ ▸ Alat lanjutan**, dan hanya membaca save.
+
+* **Rakit Persona impian** (juga tombol **Rakit skill** di editor): pilih Persona dan sampai 6 skill. Aplikasi mencari
+  urutan fusion dan naik level dari Persona di slot dan Compendium, boleh ditambah Persona yang belum dimiliki.
+  Batas level protagonis bisa dimatikan. Pencarian bisa dibatalkan; kalau batas pencarian habis, aplikasi bilang belum
+  ketemu (bukan berarti mustahil). Rute tidak dijamin terpendek.
+* **Buku Bayangan**: 266 jenis Shadow (elemen, skill, lokasi, jatuhan), perbandingan tim dengan satu dungeon, dan cari
+  barang jatuhan. Boss cerita tidak ada di data. Serangan biasa tidak dihitung.
+* **Kartu Siaran**: gambar PNG berisi tim atau satu Persona (level, stat, skill, elemen) untuk dibagikan.
+
+Aturan yang dipakai perakit, dan seberapa yakin:
+
+* Elemen yang boleh diwariskan dan skill eksklusif mengikuti data megaten-fusion-tool.
+  [Wiki Megaten](https://megatenwiki.com/wiki/Skill_Inheritance) mencatat larangan yang sedikit lebih longgar untuk
+  beberapa tipe (misalnya Light dan Dark terhadap skill Phys); aplikasi mengikuti data, yang lebih ketat.
+* Jumlah slot warisan (skill berbeda pada bahan: 1–5 → 1, 6–8 → 2, 9–11 → 3, 12–23 → 4, 24+ → 5) berasal dari
+  [catatan permainan Persona 4 versi awal](https://lparchive.org/Persona-4/Lesson2/). **Belum diperiksa di Golden.**
+* Rute dianggap mengisi semua slot warisan di setiap fusion.
+
+Data Shadow ada di `shadow-data.js`, dibuat dengan `python tools/gen_shadow_data.py <folder-clone>`.
 
 ## Baca folder save langsung
 
@@ -68,7 +161,12 @@ app/src/main/
   assets/www/
     p4g-core.js   <- port logika baca/tulis save (offset persis dari MainWindow.xaml.cs)
     db.js         <- database nama item/skill/persona (diekstrak dari Database di C#)
-    app.js, style.css, index.html  <- UI mobile
+    p4g-persona.js, persona-data.js <- data bawaan Persona, elemen, resep fusion
+    p4g-planner.js, p4g-shadows.js, shadow-data.js, p4g-card.js <- perakit Persona, Buku Bayangan, Kartu Siaran
+    p4g-dex.js    <- logika Ensiklopedia Persona dan grafik stat
+    p4g-guide.js  <- logika Bisa difusi, Gembok, Saran tim, Skill Card
+    p4g-schedule.js, slink-data.js <- Jadwal Social Link (data: CC BY-SA 3.0)
+    app.js, home.js, screens.js, guides.js, style.css, theme.css, index.html  <- UI mobile
     i18n.js       <- teks UI Indonesia & English (tambah bahasa baru di sini)
   java/app/p4gsavetool/MainActivity.kt  <- WebView + file picker (SAF) + backup
 tests/core.test.js <- tes logika dengan Node (tanpa Android)
@@ -121,6 +219,9 @@ Semua offset dan format data identik dengan aslinya. Beberapa perilaku yang beri
 P4G Save Tool asli: Fennec-kun dengan bantuan TGE, Shrinefox, dan Pan dari [Amicitia](http://s15.zetaboards.com/Amicitia/index/).
 Dimungkinkan oleh [HENkaku](https://henkaku.xyz). Lisensi MIT, lihat `LICENSE.txt`.
 
+Data Social Link: para kontributor [Megami Tensei Wiki](https://megamitensei.fandom.com), lewat
+[imcrazytwkr/persona-guide](https://github.com/imcrazytwkr/persona-guide), CC BY-SA 3.0 (`LICENSE-slink-data.md`).
+
 ### Update: manual level entry
 Level (protagonist and every Persona) and ST/MA/DE/AG/LU now have a numeric box next to the slider — type the number directly (values clamp to the valid range). Hero name fields only accept printable ASCII, as the game requires.
 
@@ -130,7 +231,7 @@ Level (protagonist and every Persona) and ST/MA/DE/AG/LU now have a numeric box 
 - **Quick presets** – max Yen, protagonist Lv 99, max social stats, all social links Lv 10, all owned items ×99, add a whole item section ×99.
 - **Backups** (⋮ menu) – browse the automatic backups of the open save and load one back into the editor.
 - **Persona tools** – copy a Persona to another slot/party member, clear skills, text export/import of a build.
-- **Compendium → Fill all** at a chosen level (new entries have empty skills/minimal stats).
+- **Compendium → Fill all** at a chosen level (new entries get the skills for that level and their base stats; only the 205 fusion Personas are registered).
 - **Auto XP sync** (optional), **light/dark/system theme** and **text size** under ⋮ → Display & settings.
 - The top bar shows whether a Switch `.binslot` is paired.
 
@@ -143,7 +244,7 @@ Not included: Steam/PC save support (format not verified).
 - **Search save** (⋮) – items, Personas, skills held by Personas, social links; tap a result to jump to it.
 - **Compare with another save**, **Save summary**, **Share** (.bin/.binslot/Persona text) and **saved Persona builds**.
 
-Not included (needs data/samples I do not have): default skills per Persona, fusion helper, story-flag editor, Steam/PC saves.
+Not included (needs data/samples I do not have): story-flag editor, Steam/PC saves. Default skills per Persona and the fusion calculator were added later (see **Data Persona, elemen, dan fusion**).
 
 ### Update: advanced tools (⋮ → Advanced tools)
 - **Save doctor** – scans for corrupt/inconsistent data (bad Persona flags, unknown IDs, duplicate links/party, unfit equipment…) with one-tap fixes.

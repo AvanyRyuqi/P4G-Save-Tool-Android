@@ -1626,7 +1626,8 @@
   });
   const GUIDES = window.P4GGuides({
     h, t, openSheet, pick, toast, confirm: (message) => confirmDialog(message, t('ok')), DB, PK, GUIDE, affCell, personaName, skillName, skillSummary,
-    memberName, protagName, showSkillInfo, unlockNote, showDexEntry: SCREENS.showDexEntry, radar: SCREENS.radar, SCHED,
+    memberName, protagName, showSkillInfo, unlockNote, showDexEntry: SCREENS.showDexEntry, radar: SCREENS.radar, SCHED, showFusion,
+    personaCard: (p, opts) => PAGES.personaCard(p, opts), showRoom: (keys) => ROOMS.showRoom(keys),
     ELEM_NAMES: P4GPersona.ELEMENTS.map((e) => SKILL_ELEMS[e]), state: () => S,
     /** Records an edit made by a screen and redraws the tab behind it. */
     changed: () => { markDirty(); commitSnap(); render(); },
@@ -1641,7 +1642,7 @@
     const all = {
       room: ['rm_title', () => ROOMS.showRoom()], planner: ['pl_title', () => SCREENS.showPlanner()], fusion: ['fu_title', () => showFusion()], ready: ['rd_title', () => GUIDES.showReady()],
       dex: ['dx_title', () => SCREENS.showDex()], duel: ['du_title', () => GUIDES.showDuel()], locks: ['lk_title', () => GUIDES.showLocks()],
-      schedule: ['sl_title', () => GUIDES.showSchedule()], advisor: ['ad_title', () => GUIDES.showAdvisor()], shadows: ['sh_title', () => SCREENS.showShadows()],
+      schedule: ['sl_title', () => GUIDES.showSchedule()], advisor: ['ad_title', () => GUIDES.showAdvisor()], brain: ['br_title', () => GUIDES.showBrain()], shadows: ['sh_title', () => SCREENS.showShadows()],
       team: ['el_team', showTeam], cards: ['sc_title', () => GUIDES.showCards()], card: ['cd_title', () => SCREENS.showCard()],
       gallery: hasFolderAccess() ? ['gl_title', openSaveFolder] : null,
       doctor: ['doctor', showDoctor], goals: ['goals', showGoals], more: ['tools', showTools],

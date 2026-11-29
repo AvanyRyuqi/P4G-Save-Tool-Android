@@ -32,10 +32,12 @@ window.P4GRoomScreens = function (ui) {
   }
   let table = null; // the save the cards on the table belong to
 
-  function showRoom() {
+  /** preset: two record keys ('s<slot>' or 'c<id>') to put on the table. */
+  function showRoom(preset) {
     const S = ui.state();
     if (!S) return null;
     if (table !== S) { table = S; picked[0] = picked[1] = null; }
+    if (preset) { picked[0] = preset[0]; picked[1] = preset[1]; }
     let handle, shown = '';
     async function choose(side) {
       const mine = owned(S);

@@ -121,50 +121,65 @@
     }
     const fighters = (save) => FIGHTERS.filter((i) => save.memberPersona[i] && save.memberPersona[i].id);
 
-    /** Ranks line-ups (one protagonist Persona + up to three members) against a list of shadows.
-     *  opts.members: member indexes that may be picked (default: all with a Persona).
-     *  Score = share of shadows whose weakness the line-up can hit (0..100)
+    const profile = (m) => Object.assign(m, { attacks: attacksOf(m.p), cells: PK.affinities(m.p.id, m.p.skills) });
+    /** Every set of up to three members that may be picked (default: all with a Persona), with their profiles. */
+    function parties(save, members) {
+      const allowed = fighters(save).filter((i) => !members || members.includes(i));
+      const party = new Map(allowed.map((i) => [i, profile({ member: i, slot: 0, p: save.memberPersona[i] })]));
+      return choose(allowed, Math.min(3, allowed.length), 0, [], []).map((picks) => ({ members: picks, team: picks.map((i) => party.get(i)) }));
+    }
+    /** Judges a team (profiles) against a list of shadows:
+     *  score = share of shadows whose weakness the team can hit (0..100)
      *          - 50 x average share of shadows attacking a team member's weakness
      *          + 10 x average share of shadows attacking something a member guards against.
      *  Only Persona skills count; normal attacks and items do not. */
+    function scorer(shadows) {
+      const attackers = ELEMENT_CODES.map((e, i) => shadows.filter((s) => s.t.includes(i)).length / shadows.length);
+      const counted = new Map(); // bit mask of attack elements -> number of shadows weak to one of them
+      const coveredBy = (elements) => {
+        let mask = 0;
+        elements.forEach((i) => { mask |= 1 << i; });
+        if (!counted.has(mask)) counted.set(mask, shadows.filter((s) => [...elements].some((i) => s.x[i] === 'w')).length);
+        return counted.get(mask);
+      };
+      return (team) => {
+        const elements = new Set();
+        team.forEach((m) => m.attacks.forEach((i) => elements.add(i)));
+        const covered = coveredBy(elements);
+        let danger = 0, guard = 0;
+        const risks = [];
+        team.forEach((m) => {
+          (m.cells || []).forEach((c, i) => {
+            if (!attackers[i]) return;
+            if (c.code === 'w') { danger += attackers[i]; risks.push({ member: m.member, element: i, share: attackers[i] }); }
+            else if (GUARDS.includes(c.code)) guard += attackers[i];
+          });
+        });
+        return {
+          covered, total: shadows.length,
+          score: 100 * covered / shadows.length - 50 * danger / team.length + 10 * guard / team.length,
+          elements: [...elements].filter((i) => shadows.some((s) => s.x[i] === 'w')).sort((a, b) => a - b),
+          risks: risks.sort((a, b) => b.share - a.share || a.member - b.member),
+          unknown: team.filter((m) => !m.cells).map((m) => m.member),
+        };
+      };
+    }
+
+    /** Ranks line-ups (one protagonist Persona + up to three members) against a list of shadows, see scorer().
+     *  opts.members: member indexes that may be picked. */
     function advise(save, shadows, opts) {
-      const allowed = fighters(save).filter((i) => !(opts && opts.members) || opts.members.includes(i));
-      const parties = choose(allowed, Math.min(3, allowed.length), 0, [], []);
+      const groups = parties(save, opts && opts.members);
       const seen = new Set();
       const leads = [];
       save.mcSlots.forEach((p, slot) => {
         const key = p.id + ':' + p.skills.join();
-        if (p.id && !seen.has(key)) { seen.add(key); leads.push({ member: 0, slot, p }); }
+        if (p.id && !seen.has(key)) { seen.add(key); leads.push(profile({ member: 0, slot, p })); }
       });
       if (!leads.length || !shadows.length) return [];
-      const profile = (m) => Object.assign(m, { attacks: attacksOf(m.p), cells: PK.affinities(m.p.id, m.p.skills) });
-      leads.forEach(profile);
-      const party = new Map(allowed.map((i) => [i, profile({ member: i, slot: 0, p: save.memberPersona[i] })]));
-      const attackers = ELEMENT_CODES.map((e, i) => shadows.filter((s) => s.t.includes(i)).length / shadows.length);
-
+      const judge = scorer(shadows);
       const results = [];
       for (const lead of leads) {
-        for (const picks of parties) {
-          const team = [lead].concat(picks.map((i) => party.get(i)));
-          const elements = new Set(team.flatMap((m) => [...m.attacks]));
-          const covered = shadows.filter((s) => [...elements].some((i) => s.x[i] === 'w')).length;
-          let danger = 0, guard = 0;
-          const risks = [];
-          team.forEach((m) => {
-            (m.cells || []).forEach((c, i) => {
-              if (!attackers[i]) return;
-              if (c.code === 'w') { danger += attackers[i]; risks.push({ member: m.member, element: i, share: attackers[i] }); }
-              else if (GUARDS.includes(c.code)) guard += attackers[i];
-            });
-          });
-          results.push({
-            slot: lead.slot, members: picks.slice(), covered, total: shadows.length,
-            score: 100 * covered / shadows.length - 50 * danger / team.length + 10 * guard / team.length,
-            elements: [...elements].filter((i) => shadows.some((s) => s.x[i] === 'w')).sort((a, b) => a - b),
-            risks: risks.sort((a, b) => b.share - a.share || a.member - b.member),
-            unknown: team.filter((m) => !m.cells).map((m) => m.member),
-          });
-        }
+        for (const g of groups) results.push(Object.assign({ slot: lead.slot, members: g.members.slice() }, judge([lead].concat(g.team))));
       }
       results.sort((a, b) => b.score - a.score || b.covered - a.covered || a.slot - b.slot);
       // three different parties, so the suggestions are real alternatives
@@ -198,7 +213,7 @@
       });
     }
 
-    return { unlockState, locks, holdings, ready, readySearch, advise, fighters, cards };
+    return { unlockState, locks, holdings, ready, readySearch, advise, parties, profile, scorer, fighters, cards };
   }
 
   return { create, LINKS, FIGHTERS };

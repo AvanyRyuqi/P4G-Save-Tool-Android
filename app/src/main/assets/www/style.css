@@ -403,3 +403,9 @@ main.zap::before { content: attr(data-channel); position: fixed; right: 16px; to
 .node small { color: var(--muted); }
 .node.done { border-color: var(--ok); }
 .node.done b { color: var(--ok); }
+
+/* Team Brain: one card per step of effort */
+.brain-plan p { margin: 6px 0; overflow-wrap: anywhere; }
+.brain-plan .covered b { font-size: calc(28px * var(--fz, 1)); font-variant-numeric: tabular-nums; }
+.brain-plan .pcard { margin: 10px 0; }
+.brain-plan .lineup { font-weight: 700; }

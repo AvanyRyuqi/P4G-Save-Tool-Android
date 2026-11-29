@@ -861,3 +861,69 @@ test('ticking a tree step covers its ingredients, unticking drops what used it',
   assert.deepStrictEqual([...done].sort(), [0, 1, 4]);
   assert.notStrictEqual(P4GRoom.signature(steps), P4GRoom.signature(steps.slice(0, 3)));
 });
+
+// ---------------------------------------------------------------- Team Brain
+const P4GBrain = require('../app/src/main/assets/www/p4g-brain.js');
+function brainKit() {
+  const kit = roomKit();
+  require('../app/src/main/assets/www/shadow-data.js');
+  const SH = P4GShadows.create(globalThis.window.P4G_SHADOW_DATA);
+  const GUIDE = P4GGuide.create(kit.data, kit.PK, db, P4G.buildCatalog(db));
+  const BRAIN = P4GBrain.create(kit.data, kit.PK, kit.PL, P4GPlanner.slotsFor, GUIDE);
+  const save = P4G.parse(fakeSave());
+  const per = (name, level) => { const id = kit.pid(name), p = P4G.newPersona(id); kit.PK.applyDefaults(p, id, level); return p; };
+  save.mcLevel = 60;
+  save.mcSlots.forEach((p, i) => { save.mcSlots[i] = P4G.newPersona(0); });
+  save.mcSlots[0] = per('Izanagi', 10); save.mcSlots[1] = per('Pixie', 10);
+  save.compendium = ['Apsaras', 'Forneus', 'Angel', 'Slime', 'Orobas', 'Senri', 'Eligor', 'Jack Frost', 'Izanagi'].map((n) => per(n, 20));
+  [1, 2, 3].forEach((i, n) => { save.memberPersona[i] = per(['Jiraiya', 'Tomoe', 'Konohana Sakuya'][n], 30); });
+  return Object.assign(kit, { SH, GUIDE, BRAIN, save, per });
+}
+
+test('team brain candidates are things the player can really do', () => {
+  const { BRAIN, PK, PL, save, pid } = brainKit();
+  const all = BRAIN.candidates(save);
+  assert.strictEqual(all.slot.length, 2);
+  assert.ok(!all.comp.some((c) => c.p.id === pid('Izanagi')), 'already in a slot');
+  assert.ok(all.fuse.length > 0);
+  const held = new Set(save.mcSlots.concat(save.compendium).map((p) => p.id));
+  for (const c of all.fuse) {
+    assert.ok(!held.has(c.p.id) && PK.base(c.p.id).lvl <= save.mcLevel);
+    assert.ok(c.offer.from.every((r) => held.has(r.p.id)));
+    if (c.offer.from.length === 2) assert.strictEqual(PK.fusePair(c.offer.from[0].p.id, c.offer.from[1].p.id), c.p.id);
+    const parents = new Set(c.offer.from.flatMap((r) => r.p.skills));
+    assert.ok(c.offer.useful.every((s) => parents.has(s) && !c.offer.innate.includes(s) && PL.canInherit(c.p.id, s)));
+    assert.ok(c.offer.slots + c.offer.innate.length <= 8);
+  }
+});
+
+test('team brain only offers a bigger step when it scores higher', () => {
+  const { BRAIN, GUIDE, SH, save } = brainKit();
+  let fused = 0;
+  for (let dungeon = 0; dungeon < SH.dungeons.length; dungeon++) {
+    const shadows = SH.find({ dungeon });
+    const { plans, tried } = BRAIN.plan(save, shadows, {});
+    assert.ok(tried > 10 && plans.length && plans[0].kind === 'slot');
+    plans.forEach((r, i) => {
+      if (i) assert.ok(r.score > plans[i - 1].score);
+      assert.strictEqual(r.covered + r.missed.length, shadows.length);
+      assert.ok(r.members.length <= 3 && r.members.every((m) => [1, 2, 3].includes(m)));
+      if (r.candidate.offer) {
+        fused++;
+        assert.ok(r.inherit.length <= r.candidate.offer.slots && r.inherit.every((s) => r.candidate.offer.useful.includes(s)));
+      } else assert.deepStrictEqual(r.inherit, []);
+    });
+    // the first step is exactly what the party advisor finds
+    assert.ok(Math.abs(plans[0].score - GUIDE.advise(save, shadows, {})[0].score) < 1e-9);
+  }
+  assert.ok(fused > 0, 'a fusion helped somewhere');
+});
+
+test('team brain leaves the save alone and respects the chosen members', () => {
+  const { BRAIN, SH, save } = brainKit();
+  const before = JSON.stringify(save);
+  const { plans } = BRAIN.plan(save, SH.find({ dungeon: 0 }), { members: [2] });
+  assert.ok(plans.every((r) => r.members.join() === '2'));
+  assert.strictEqual(JSON.stringify(save), before);
+  assert.deepStrictEqual(BRAIN.plan(save, [], {}), { plans: [], tried: 0 });
+});

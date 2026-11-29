@@ -29,6 +29,7 @@ window.P4GPages = function (ui) {
     cards: '<rect x="8" y="3" width="12" height="16" rx="2"/><path d="M5 7H4v13a1 1 0 001 1h10v-1"/>',
     gallery: '<path d="M3 6h6l2 3h10v11H3z"/>',
     room: '<rect x="2.500" y="6" width="8" height="12" rx="1.500"/><rect x="13.500" y="6" width="8" height="12" rx="1.500"/><path d="M12 3v18"/>',
+    brain: '<path d="M9 18h6M10 21h4M8.500 15a6.500 6.500 0 117 0c-.8.700-1 1.400-1 3h-5c0-1.600-.2-2.300-1-3z"/>',
     search: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>',
   };
   const icon = (name) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || ICONS.more) + '</svg>';

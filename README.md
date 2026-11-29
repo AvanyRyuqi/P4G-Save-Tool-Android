@@ -88,6 +88,21 @@ sama. Hanya membaca save.
   cubit atau tombol untuk memperbesar, dan ketuk kotak untuk mencentang langkah beserta bahannya. Centang disimpan di
   perangkat untuk 12 rute yang terakhir diubah.
 
+## Otak Tim
+
+Di menu **Tim**. Pilih dungeon dan anggota yang boleh dipilih. Aplikasi menampilkan sampai tiga tingkat usaha, dan
+tingkat yang lebih berat hanya muncul kalau skornya memang lebih tinggi:
+
+1. **Tanpa persiapan**: Persona di slot (sama dengan saran teratas **Saran tim**).
+2. **Panggil dari Compendium**.
+3. **Fusion sekali dulu**: fusion dua Persona atau fusion khusus dari slot dan Compendium, lengkap dengan skill yang
+   perlu diwariskan.
+
+Tiap tingkat memuat party, risiko, dan Shadow yang kelemahannya belum terkena. Batasnya: hanya skill Persona yang
+dihitung (tanpa serangan biasa, barang, dan angka stat), fusion tiga Persona tidak dicoba, biaya Compendium tidak
+dihitung, dan skill warisan dipilih satu per satu yang paling menolong, jadi belum tentu kombinasi terbaik. Save hanya
+berubah lewat **Pakai tim ini**.
+
 ## Data Persona, elemen, dan fusion
 
 * **Persona baru langsung lengkap**: memilih Persona di slot kosong mengisi level dasar, XP, stat, dan skill bawaan.
@@ -181,6 +196,7 @@ app/src/main/
     p4g-guide.js  <- logika Bisa difusi, Gembok, Saran tim, Skill Card
     p4g-schedule.js, slink-data.js <- Jadwal Social Link (data: CC BY-SA 3.0)
     p4g-room.js   <- logika Ruang Fusion dan Pohon Fusion
+    p4g-brain.js  <- logika Otak Tim
     app.js, home.js, pages.js, screens.js, guides.js, room.js, style.css, theme.css, index.html  <- UI mobile
     i18n.js       <- teks UI Indonesia & English (tambah bahasa baru di sini)
   java/app/p4gsavetool/MainActivity.kt  <- WebView + file picker (SAF) + backup

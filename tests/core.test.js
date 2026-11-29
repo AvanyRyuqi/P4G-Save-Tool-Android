@@ -974,3 +974,36 @@ test('time machine result survives saving, and leaves the special counter', () =
   const back = P4G.parse(P4G.serialize(now, orig));
   assert.deepStrictEqual(P4GTime.changed(back, past), []);
 });
+
+// ---------------------------------------------------------------- PC (Steam) name copy
+function pcSave() {
+  const b = new Uint8Array(0x34D3D);
+  b.set(fakeSave());
+  P4G._internal.writePString(b, P4G.OFF.pSurname, 'Narukami');
+  P4G._internal.writePString(b, P4G.OFF.pFirstname, 'Yu');
+  b.set([0x13, 0, 0, 0, 0x28, 0, 0, 0, 1, 0, 0, 0], 0x19CE0);
+  b.set(b.subarray(P4G.OFF.pSurname, P4G.OFF.pSurname + 36), 0x19CEC);
+  return b;
+}
+
+test('PC save: renaming also renames the second copy of the name', () => {
+  const orig = pcSave();
+  assert.ok(P4G.hasPcName(orig));
+  const s = P4G.parse(orig);
+  assert.deepStrictEqual(P4G.serialize(s, orig).subarray(0x19CE0, 0x19D10), orig.subarray(0x19CE0, 0x19D10));
+  s.firstname = 'Souji';
+  const out = P4G.serialize(s, orig);
+  assert.deepStrictEqual(out.subarray(0x19CEC, 0x19CEC + 36), out.subarray(P4G.OFF.pSurname, P4G.OFF.pSurname + 36));
+  assert.notDeepStrictEqual(out.subarray(0x19CEC + 18, 0x19CEC + 36), orig.subarray(0x19CEC + 18, 0x19CEC + 36));
+  assert.ok(P4G.hasPcName(out));
+});
+
+test('PC save: bytes there are left alone unless they really are the name copy', () => {
+  for (const spoil of [(b) => { b[0x19CE0] = 0x14; }, (b) => { b[0x19CEC] ^= 1; }]) {
+    const orig = pcSave(); spoil(orig);
+    assert.ok(!P4G.hasPcName(orig));
+    const s = P4G.parse(orig); s.surname = 'Seta';
+    assert.deepStrictEqual(P4G.serialize(s, orig).subarray(0x19CE0, 0x19D10), orig.subarray(0x19CE0, 0x19D10));
+  }
+  assert.ok(!P4G.hasPcName(fakeSave()));
+});

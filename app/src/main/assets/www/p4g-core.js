@@ -167,6 +167,16 @@
     return s;
   }
 
+  // PC (Steam) saves have an extra segment (id 0x13, 0x28 bytes) that repeats the 36 name bytes at pSurname,
+  // see zarroboogs/p4g-saveconv. Both the segment header and an exact repeat must be there.
+  const PC_NAME_HEADER = 0x19CE0, PC_NAME = 0x19CEC, PC_NAME_PART = 18;
+  function hasPcName(b) {
+    if (b.length < PC_NAME + 2 * PC_NAME_PART) return false;
+    if (u32(b, PC_NAME_HEADER) !== 0x13 || u32(b, PC_NAME_HEADER + 4) !== 0x28) return false;
+    for (let i = 0; i < 2 * PC_NAME_PART; i++) if (b[PC_NAME + i] !== b[OFF.pSurname + i]) return false;
+    return true;
+  }
+
   // -------------------------------------------------------------- serialize
   const clampByte = (n) => Math.max(0, Math.min(255, n | 0));
 
@@ -234,6 +244,10 @@
     for (let i = 0; i < 3; i++) b[OFF.party + i * 2] = state.party[i] & 0xff;
     if (newSurname) writePString(b, OFF.pSurname, state.surname);
     if (newFirstname) writePString(b, OFF.pFirstname, state.firstname);
+    if ((newSurname || newFirstname) && hasPcName(original)) {
+      if (newSurname) b.set(b.subarray(OFF.pSurname, OFF.pSurname + PC_NAME_PART), PC_NAME);
+      if (newFirstname) b.set(b.subarray(OFF.pFirstname, OFF.pFirstname + PC_NAME_PART), PC_NAME + PC_NAME_PART);
+    }
     for (let i = 0; i < INVENTORY_SIZE; i++) b[OFF.inventory + i] = clampByte(state.inventory[i]);
 
     for (let i = 0; i < 12; i++) writePersona(b, OFF.mcPersonas + i * 48, state.mcSlots[i]);
@@ -288,8 +302,8 @@
   }
 
 
-  // ------------------------------------------------- Switch .binslot support
-  // The Switch version keeps a "<name>.binslot" next to "<name>.bin". Offset 24
+  // ------------------------------------------- .binslot support (Switch, PC)
+  // The Switch and PC (Steam) versions keep a "<name>.binslot" next to "<name>.bin". Offset 24
   // of it holds the MD5 of the .bin (offset 24) and a second MD5 over the slot's own data (offset 8,
   // see zarroboogs/p4g-saveconv). The game rejects the save when either does not match.
   function md5(bytes) {
@@ -525,7 +539,7 @@
 
   return {
     OFF, INVENTORY_SIZE, MIN_FILE_SIZE, COMPENDIUM_COUNT,
-    parse, serialize, buildCatalog, md5, isBinslot, patchBinslot, newPersona, blankPersona,
+    parse, serialize, buildCatalog, md5, hasPcName, isBinslot, patchBinslot, newPersona, blankPersona,
     pointsToLevel, levelToPoints, xpForLevel, validate, verifySlot, diagnose, applyFix,
     _internal: { readPString, writePString, writeJString, readPersona, writePersona },
   };

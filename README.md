@@ -183,16 +183,22 @@ buat keystore privat sendiri dan simpan sebagai GitHub Secret.
 APK yang dibuat *sebelum* kunci tetap ini ada memakai kunci acak, jadi pemasangan pertama dengan kunci tetap
 masih perlu menghapus versi lama satu kali.
 
-## Save Nintendo Switch
+## Save Nintendo Switch dan PC (Steam)
 
-Save Switch terdiri dari `data0001.bin` **dan** `data0001.binslot`. Di `.binslot` (offset 24) tersimpan MD5 dari `.bin`;
-bila tidak cocok setelah diedit, game menolak save-nya. Format `.bin` sendiri sama dengan Vita.
+Save Switch dan PC terdiri dari `data0001.bin` **dan** `data0001.binslot`. Di `.binslot` (offset 24) tersimpan MD5 dari `.bin`;
+bila tidak cocok setelah diedit, game menolak save-nya. Bagian `.bin` yang diedit aplikasi sama letaknya dengan Vita
+(menurut [zarroboogs/p4g-saveconv](https://github.com/zarroboogs/p4g-saveconv)).
 
 * **Di aplikasi:** saat **Buka**, pilih `data0001.bin` dan `data0001.binslot` sekaligus. Saat **Simpan**, keduanya ditulis,
   MD5 dan teks `Lv:N` di judul slot diperbarui otomatis, dan cadangan keduanya dibuat.
 * **Tanpa aplikasi:** `python tools/fix_binslot.py data0001.bin data0001.binslot`.
-* 16 byte di offset 8-24 `.binslot` tidak diketahui fungsinya dan dibiarkan apa adanya.
-  Fitur ini belum diuji langsung di konsol Switch; laporkan lewat Issues bila save tetap ditolak.
+* 16 byte di offset 8-24 `.binslot` adalah MD5 isi slot itu sendiri dan ikut diperbarui.
+* Save PC menyimpan salinan kedua nama protagonis. Bila salinan itu ditemukan dan masih sama, aplikasi ikut
+  menggantinya saat nama diubah.
+* **Belum diuji** di konsol Switch maupun di game PC. Save PC juga punya satu byte checksum di dalam `.bin` yang tidak
+  diubah aplikasi; belum diketahui apakah game memeriksanya. Simpan cadangan, dan laporkan lewat Issues bila save
+  ditolak.
+* Aplikasi tidak mengonversi save antar platform.
 
 ## Arsitektur
 

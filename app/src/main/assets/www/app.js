@@ -29,7 +29,7 @@
   let S = null;            // parsed save
   let orig = null;         // original bytes (base for serialize)
   let fileName = '';
-  let slotBytes = null;    // Switch: companion .binslot (optional)
+  let slotBytes = null;    // Switch / PC: companion .binslot (optional)
   let slotName = '';
   let dirty = false;
   let tab = 'home';
